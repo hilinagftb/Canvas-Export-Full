@@ -5,10 +5,10 @@ course content, people, grades, discussions and quiz results in bulk.
 
 ## How it works
 
-- **Vercel (the server)** only does three short jobs:
+- **Vercel (the server)** handles authentication, Canvas requests and small course imports:
   - checks the passcode
   - keeps your Canvas address and token in an encrypted cookie that page scripts can't read
-  - passes read-only requests from your browser to Canvas
+  - passes Canvas requests from your browser and uploads selected course packages
 - **Your browser** does the actual exporting. It queues the courses, waits for Canvas to
   package them, builds the CSV files, and saves everything.
   - **Chrome or Edge:** files are saved straight into a folder you choose, sorted by term and course.
@@ -79,11 +79,13 @@ vercel --prod
 
 ## Use it
 
-1. Open the site and enter the passcode.
+1. Open the site and enter the passcode. Choose **Export courses** or **Import a course**.
 2. Enter your Canvas address (like `https://canvas.yourorg.edu`) and an admin access token.
    To make a token: in Canvas, go to **Account → Settings → New access token**.
 3. Choose **Where to save**: a folder (Chrome or Edge) or downloads.
-4. Select courses, pick what to export (or a preset), then click **Export N courses**.
+4. Use the account selector to choose an account or nested sub-account. Select courses,
+   pick what to export (or a preset), then click **Export N courses**. The accounts
+   available depend on the access token's Canvas permissions.
 5. Watch the **Exports** tab:
    - Filter by status or type.
    - Click a finished export to see its files, then **Preview** or **Download** them.
@@ -92,6 +94,22 @@ vercel --prod
 
 **View people** on any course shows everyone enrolled, with search, role filters and a CSV
 download. It doesn't need an export.
+
+### Import course content
+
+Connect to the destination Canvas site, choose an account or sub-account and an
+existing destination course, then select an `.imscc` file. Choose all content or
+select content categories after Canvas reads the package. The destination course
+is modified when the import starts; review the course and selections carefully.
+
+This importer accepts packages up to 1 GB. Files larger than 4 MB are sent directly
+from the browser to Canvas's file storage; the tab must remain open during the upload.
+Canvas permissions, course storage quotas, network settings and upload URL expiry may
+impose lower limits. If Canvas does not accept the direct upload, use the destination
+course's **Settings → Import Course Content** page. A Canvas course
+package restores course content, not users, enrollments, grades or student
+submissions. The app does not currently import those records. Selective imports
+may not retain linked images or files; review the course and Canvas import issues.
 
 ### What you get per course
 
@@ -105,7 +123,9 @@ download. It doesn't need an export.
 | Discussions and announcements | `discussions/discussion_topics.csv`, `discussion_posts.csv`, `discussions_raw.json` |
 | Quiz results | `quiz_results/quiz_results.csv` |
 
-The **Export all users** button saves `_account_<id>/account_users.csv`.
+The **Export all users** button uses the currently selected account or sub-account
+and saves `_account_<id>/account_users.csv`. The users returned depend on Canvas
+permissions and the account users API.
 
 ### Large course packages
 
@@ -135,8 +155,9 @@ Open http://127.0.0.1:5050. Everything works the same way.
 - An unlocked session lasts 8 hours. Use **Lock** (top right) when you're done.
 - The Canvas token is encrypted with your `SECRET_KEY` in an HttpOnly, Secure, SameSite=Strict
   cookie. It expires after 8 hours and is never shown to page scripts.
-- The server only allows read requests to Canvas, plus "start a course export". It can't
-  change or delete anything in Canvas, and it only talks to the Canvas address you connected.
+- The server allows Canvas reads, starts course exports, and can import selected course
+  content into a destination course you choose. Uploads also contact the file-storage
+  service provided by Canvas. Importing can change content in the destination course.
 - Use an `https://` Canvas address. The deployed site refuses plain `http://`.
 - A 6-digit code is basic protection. Keep the Vercel address private, use the Redis lockout,
   and change `APP_PASSCODE` if it's ever shared. For stronger protection, turn on Vercel's

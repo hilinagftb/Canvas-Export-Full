@@ -1,11 +1,10 @@
 """
 Canvas Course Exporter - Vercel edition.
 
-The server does three things only:
+The server handles:
   1. Passcode lock (with durable rate limiting when Upstash Redis is configured).
   2. Keeps the Canvas address + token in an encrypted, HttpOnly cookie.
-  3. Relays read-only Canvas API calls (plus "start a content export") from the
-     browser to Canvas, one short request at a time, so it fits serverless limits.
+  3. Relays Canvas API reads, starts exports, and handles course-content imports.
 
 All the export work (queueing, polling, building CSVs, saving files) runs in the
 browser. See README.md for deployment.
@@ -15,14 +14,16 @@ Local run:  python api/index.py   ->  http://127.0.0.1:5050
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
 import secrets
+import socket
 import threading
 import time
 from datetime import timedelta
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse, urljoin
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken
@@ -72,7 +73,8 @@ CREDS_MAX_AGE = 8 * 3600
 MAX_TRIES = 5            # wrong tries per address before lock
 LOCK_SECONDS = 15 * 60
 GLOBAL_MAX = 100         # wrong tries from everyone, per hour, before all logins pause
-PROXY_FILE_LIMIT = 4_000_000  # Vercel response bodies are capped at ~4.5 MB
+PROXY_FILE_LIMIT = 4_000_000  # Keep uploads and downloads below Vercel's body limits.
+IMPORT_FILE_LIMIT = 1_000_000_000  # Larger imports go directly from the browser to Canvas storage.
 
 # ---------------------------------------------------------------------------
 # Rate limiting: Upstash Redis (durable across serverless instances) or memory
@@ -283,11 +285,12 @@ def status():
 # Canvas relay (allowlisted, read-only except starting a content export)
 # ---------------------------------------------------------------------------
 GET_ALLOW = [re.compile(p) for p in (
-    r"^/users/self$", r"^/accounts$", r"^/accounts/\d+/(courses|users)$", r"^/courses$",
+    r"^/users/self$", r"^/accounts$", r"^/accounts/\d+/(courses|users|sub_accounts)$", r"^/courses$",
     r"^/courses/\d+/(enrollments|users|sections|groups|assignment_groups|assignments|"
     r"students/submissions|discussion_topics|quizzes|modules|pages|files)$",
     r"^/courses/\d+/discussion_topics/\d+/view$", r"^/courses/\d+/quizzes/\d+/submissions$",
     r"^/groups/\d+/users$", r"^/courses/\d+/content_exports/\d+$", r"^/progress/\d+$",
+    r"^/courses/\d+/content_migrations/\d+(/selective_data|/migration_issues)?$",
 )]
 POST_ALLOW = [re.compile(r"^/courses/\d+/content_exports$")]
 EXPORT_TYPES = {"common_cartridge", "zip", "qti"}
@@ -334,6 +337,151 @@ def relay():
         return jsonify(error=f"Canvas said: {msg} (HTTP {r.status_code})", status=r.status_code), code
     return jsonify(data=r.json(), next=r.links.get("next", {}).get("url"),
                    remaining=r.headers.get("X-Rate-Limit-Remaining"))
+
+
+def import_creds_id(creds):
+    return hmac.new(SECRET.encode(), (creds["base"] + "\0" + creds["token"]).encode(), hashlib.sha256).hexdigest()
+
+
+def import_upload_url_allowed(url, base):
+    """Allow Canvas's own upload endpoint or a public HTTPS storage endpoint."""
+    u, b = urlparse(url), urlparse(base)
+    if u.username or u.password or not u.hostname:
+        return False
+    if (u.scheme, u.netloc) == (b.scheme, b.netloc):
+        return True
+    if u.scheme != "https":
+        return False
+    try:
+        return all(ipaddress.ip_address(info[4][0]).is_global
+                   for info in socket.getaddrinfo(u.hostname, u.port or 443, type=socket.SOCK_STREAM))
+    except (OSError, ValueError):
+        return False
+
+
+@app.post("/api/import_start")
+def import_start():
+    creds = get_creds()
+    if not creds:
+        return jsonify(error="Not connected to Canvas."), 401
+    b = request.get_json(force=True)
+    cid, name, size = str(b.get("course_id", "")), str(b.get("name", "")), b.get("size")
+    if not cid.isdigit() or not name.lower().endswith(".imscc") or len(name) > 255 or not isinstance(size, int) or isinstance(size, bool) or not 0 < size <= IMPORT_FILE_LIMIT:
+        return jsonify(error="Choose a course and an .imscc package of at most 1 GB."), 400
+    data = {"migration_type": "canvas_cartridge_importer", "pre_attachment[name]": name,
+            "pre_attachment[size]": size, "selective_import": "true" if b.get("selective") is True else "false"}
+    try:
+        # A timed-out POST may still have created a migration, so do not retry it.
+        r = requests.post(f"{creds['base']}/api/v1/courses/{cid}/content_migrations",
+                          headers={"Authorization": f"Bearer {creds['token']}"}, data=data, timeout=25, allow_redirects=False)
+        if not r.ok:
+            return jsonify(error=f"Canvas could not prepare the import (HTTP {r.status_code})."), 400
+        migration = r.json()
+        pre = migration.get("pre_attachment") or {}
+        url, params = pre.get("upload_url"), pre.get("upload_params")
+        if not url or not isinstance(params, dict):
+            return jsonify(error=pre.get("message") or "Canvas did not provide an upload location."), 400
+        if not import_upload_url_allowed(url, creds["base"]):
+            return jsonify(error="Canvas returned an unsupported upload location."), 400
+        state = {"url": url, "params": params, "name": name, "size": size, "course_id": cid,
+                 "migration_id": migration["id"], "creds_id": import_creds_id(creds)}
+        result = {"upload_token": FERNET.encrypt(json.dumps(state).encode()).decode(), "migration_id": migration["id"]}
+        if size > PROXY_FILE_LIMIT:
+            result["direct_upload"] = {"url": url, "params": params}
+        return jsonify(result)
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return jsonify(error="Could not prepare the import. Check Canvas for a pending migration before retrying."), 502
+
+
+@app.post("/api/import_upload")
+def import_upload():
+    creds = get_creds()
+    if not creds:
+        return jsonify(error="Not connected to Canvas."), 401
+    if request.content_length and request.content_length > PROXY_FILE_LIMIT + 100_000:
+        return jsonify(error="The package exceeds the 4 MB upload limit."), 413
+    try:
+        state = json.loads(FERNET.decrypt(request.form.get("upload_token", "").encode(), ttl=1800))
+        if not hmac.compare_digest(state["creds_id"], import_creds_id(creds)):
+            raise ValueError("credentials changed")
+        f = request.files["file"]
+        content = f.stream.read(PROXY_FILE_LIMIT + 1)
+        if len(content) != state["size"] or len(content) > PROXY_FILE_LIMIT:
+            return jsonify(error="The uploaded package does not match the selected file."), 400
+        if not import_upload_url_allowed(state["url"], creds["base"]):
+            return jsonify(error="Canvas returned an unsupported upload location."), 400
+        r = requests.post(state["url"], data=state["params"], files={"file": (state["name"], content, "application/zip")},
+                          timeout=55, allow_redirects=False)
+        if r.status_code in (301, 302, 303, 307, 308):
+            target = urljoin(state["url"], r.headers.get("Location", ""))
+            u = urlparse(target)
+            if f"{u.scheme}://{u.netloc}" != creds["base"] or not re.fullmatch(r"/api/v1/files/\d+/create_success", u.path):
+                return jsonify(error="Canvas returned an unsupported upload confirmation."), 502
+            r = canvas_call(creds, "GET", target)
+        if not 200 <= r.status_code < 300:
+            return jsonify(error=f"The package upload failed (HTTP {r.status_code}). Check Canvas before retrying."), 502
+        return jsonify(ok=True)
+    except (InvalidToken, ValueError, KeyError, TypeError):
+        return jsonify(error="The upload session expired or is invalid. Start again."), 400
+    except requests.RequestException:
+        return jsonify(error="The upload could not be confirmed. Check Canvas before retrying."), 502
+
+
+@app.post("/api/import_confirm")
+def import_confirm():
+    """Complete a direct S3 upload if Canvas supplied a confirmation URL.
+
+    The URL comes only from the encrypted Canvas preflight, never from the browser.
+    Some storage providers finalize uploads themselves and need no callback.
+    A failed callback may mean the browser's redirect already completed it, so
+    the caller must check the migration's state rather than assuming success.
+    """
+    creds = get_creds()
+    if not creds:
+        return jsonify(error="Not connected to Canvas."), 401
+    try:
+        b = request.get_json(force=True)
+        state = json.loads(FERNET.decrypt(str(b.get("upload_token", "")).encode(), ttl=3 * 3600))
+        if not hmac.compare_digest(state["creds_id"], import_creds_id(creds)):
+            raise ValueError("credentials changed")
+        target = state["params"].get("success_action_redirect")
+        if not target:
+            return jsonify(ok=True, confirmed=False)
+        u = urlparse(target)
+        if f"{u.scheme}://{u.netloc}" != creds["base"] or not re.fullmatch(r"/api/v1/files/\d+/create_success", u.path):
+            return jsonify(error="Canvas returned an unsupported upload confirmation."), 400
+        r = canvas_call(creds, "GET", target)
+        return jsonify(ok=True, confirmed=bool(r.ok))
+    except (InvalidToken, ValueError, KeyError, TypeError):
+        return jsonify(error="The upload session expired or is invalid. Check Canvas before retrying."), 400
+    except (requests.RequestException, RuntimeError):
+        return jsonify(error="The upload could not be confirmed. Check Canvas before retrying."), 502
+
+
+@app.post("/api/import_select")
+def import_select():
+    creds = get_creds()
+    if not creds:
+        return jsonify(error="Not connected to Canvas."), 401
+    b = request.get_json(force=True)
+    cid, mid, properties = str(b.get("course_id", "")), str(b.get("migration_id", "")), b.get("properties")
+    if not cid.isdigit() or not mid.isdigit() or not isinstance(properties, list) or not properties or len(properties) > 100:
+        return jsonify(error="Select at least one content category."), 400
+    url = f"{creds['base']}/api/v1/courses/{cid}/content_migrations/{mid}"
+    try:
+        available = canvas_call(creds, "GET", url + "/selective_data")
+        if not available.ok:
+            return jsonify(error="Could not read the available content categories from Canvas."), 400
+        allowed = {item.get("property") for item in available.json() if isinstance(item, dict)}
+        if any(not isinstance(p, str) or not re.fullmatch(r"copy\[all_[a-z0-9_]+\]", p) or p not in allowed for p in properties):
+            return jsonify(error="Invalid content selection."), 400
+        r = requests.put(url, headers={"Authorization": f"Bearer {creds['token']}"},
+                         data={p: "1" for p in properties}, timeout=25, allow_redirects=False)
+        if not r.ok:
+            return jsonify(error=f"Canvas could not start the selected import (HTTP {r.status_code})."), 400
+        return jsonify(ok=True)
+    except (requests.RequestException, RuntimeError, ValueError, TypeError):
+        return jsonify(error="Could not confirm the import. Check Canvas before retrying."), 502
 
 
 @app.post("/api/export_file")

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canvas Course Exporter</title>
+<title>Canvas Course Transfer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="robots" content="noindex, nofollow">
@@ -30,6 +30,19 @@
   .connect-box { width: 100%; max-width: 440px; }
   .connect-box h1 { font-size: 28px; line-height: 1.2; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; }
   .connect-box > p { color: var(--muted); margin: 0 0 28px; }
+  .mode-box { max-width: 600px; }
+  .mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .mode-option { text-align: left; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+  .mode-option:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .mode-option b { display: block; font-size: 16px; margin-bottom: 6px; }
+  .mode-option span { color: var(--muted); font-size: 13px; }
+  .import-box { max-width: 680px; }
+  .import-box .field { margin-bottom: 18px; }
+  .import-status { padding: 12px; background: var(--sunken); border-radius: 8px; white-space: pre-wrap; margin: 14px 0; }
+  .import-status:empty { display: none; }
+  #importCategories label { display: block; padding: 5px 0; }
+  #importCategories input { margin-right: 8px; }
+  @media (max-width: 520px) { .mode-options { grid-template-columns: 1fr; } }
   .field { margin-bottom: 16px; }
   .field label { display: block; font-weight: 500; margin-bottom: 6px; }
   .field small { display: block; color: var(--muted); margin-top: 6px; font-size: 12.5px; }
@@ -222,12 +235,25 @@
 </head>
 <body>
 
+<!-- ================= Choose a task ================= -->
+<div class="connect" id="modeView">
+  <div class="connect-box mode-box">
+    <div class="brand-mark" style="width:36px;height:36px;border-radius:9px;margin-bottom:20px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></div>
+    <h1>Transfer Canvas courses</h1>
+    <p>Choose what you would like to do.</p>
+    <div class="mode-options">
+      <button class="mode-option" id="chooseExport" type="button"><b>Export courses</b><span>Save course content and records from Canvas.</span></button>
+      <button class="mode-option" id="chooseImport" type="button"><b>Import a course</b><span>Bring a course package into Canvas.</span></button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= Connect ================= -->
-<div class="connect" id="connectView">
+<div class="connect hidden" id="connectView">
   <form class="connect-box" id="connectForm" autocomplete="off">
     <div class="brand-mark" style="width:40px;height:40px;border-radius:10px;margin-bottom:20px;background:var(--accent)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C8A850" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></div>
-    <h1>Export courses from Canvas</h1>
-    <p>Connect with an admin token to see every course in your account, then export course content, people, grades and discussions in one go.</p>
+    <h1 id="connectTitle">Connect to Canvas</h1>
+    <p id="connectDescription">Connect with an admin token to continue.</p>
     <div class="field">
       <label for="baseUrl">Canvas address</label>
       <input type="text" id="baseUrl" placeholder="https://canvas.yourorg.edu" inputmode="url" spellcheck="false">
@@ -238,6 +264,7 @@
       <small>In Canvas, go to Account, Settings, then New access token.</small>
     </div>
     <button class="btn primary block" id="btnConnect" type="submit">Connect</button>
+    <button class="btn ghost block" id="connectBack" type="button">Back to choices</button>
     <div class="error hidden" id="connectErr" role="alert"></div>
     <div class="secure">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -246,14 +273,38 @@
   </form>
 </div>
 
+<!-- ================= Import ================= -->
+<div class="connect hidden" id="importView">
+  <div class="connect-box import-box">
+    <h1>Import a course</h1>
+    <p id="importWho"></p>
+    <div class="field"><label for="importAccount">Destination account or sub-account</label><select id="importAccount"></select></div>
+    <div class="field"><label for="importCourse">Destination course</label><select id="importCourse"></select><small>Choose an existing course where you can manage content.</small></div>
+    <div class="field"><label for="importFile">Canvas course package (.imscc)</label><input type="file" id="importFile" accept=".imscc"><small>Packages up to 1 GB are supported, subject to Canvas storage limits. Keep this tab open while the file uploads.</small></div>
+    <fieldset class="field"><legend>Course content</legend>
+      <label class="opt"><input type="radio" name="importScope" value="all" checked><div><b>All course content</b></div></label>
+      <label class="opt"><input type="radio" name="importScope" value="select"><div><b>Choose content categories</b><span>Choose categories after Canvas reads the package.</span></div></label>
+    </fieldset>
+    <p>Users, enrollments, grades and student submissions are not restored by this import.</p>
+    <button class="btn primary block" id="startImport" type="button">Upload and prepare import</button>
+    <div class="import-status" id="importStatus" role="status"></div>
+    <div id="importSelection" class="hidden"><h2>Choose content to import</h2><p class="sub">Canvas may not retain linked images and files when importing selected items.</p><div id="importCategories"></div><button class="btn primary block" id="confirmImport" type="button">Import selected content</button></div>
+    <p class="sub">Importing changes the destination course. Check the course and selected content before starting.</p>
+    <a class="btn block" id="openCanvas" target="_blank" rel="noopener noreferrer">Open Canvas</a>
+    <button class="btn ghost block" id="importDisconnect" type="button">Disconnect to choose another Canvas site</button>
+    <button class="btn ghost block" id="importBack" type="button">Back to choices</button>
+  </div>
+</div>
+
 <!-- ================= Workspace ================= -->
 <div class="app hidden" id="appView">
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#106030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></div>
-      Canvas Course Exporter
+      Canvas Course Transfer
     </div>
     <div class="conn"><i class="dot"></i><span id="who"></span></div>
+    <button class="btn sm" id="btnChooseMode">Choose task</button>
     <button class="btn sm" id="btnDisconnect">Disconnect</button>
     <button class="btn sm ghost" id="btnLock" title="Lock the app">Lock</button>
   </header>
@@ -305,8 +356,8 @@
       </div>
 
       <div class="side-section hidden" id="acctSection">
-        <h2>Whole account</h2>
-        <p>Every user in the account, not just one course: name, login, SIS ID, email and last login.</p>
+        <h2>Selected account</h2>
+        <p>Export users returned by Canvas for the selected account: name, login, SIS ID, email and last login.</p>
         <button class="btn sm" id="btnAcctUsers">Export all users</button>
       </div>
     </div>
@@ -327,7 +378,7 @@
     <section class="panel" id="tab-courses">
       <div class="filters">
         <input type="search" id="search" placeholder="Search by course, code, SIS ID or teacher" aria-label="Search courses">
-        <select id="account" aria-label="Account"></select>
+        <select id="account" aria-label="Account or sub-account"></select>
         <select id="stateSel" aria-label="Course state to load">
           <option value="all">All courses</option>
           <option value="available">Published</option>
@@ -416,7 +467,7 @@ const PRESETS = {archive: ["common_cartridge", "zip", "people", "grades", "discu
 const CONTENT = {common_cartridge: "course.imscc", zip: "files.zip", qti: "quizzes_qti.zip"};
 const PARALLEL = 3, POLL_MS = 4000, EXPORT_TIMEOUT_MS = 3 * 3600 * 1000;
 
-let courses = [], selected = new Set(), sortKey = "name", sortDir = 1, accountId = "";
+let courses = [], selected = new Set(), sortKey = "name", sortDir = 1, accountId = "", courseLoadRequest = 0;
 let onlySelected = false, qStatus = "all", qType = "", openJobs = new Set();
 let saveMode = window.showDirectoryPicker ? "folder" : "download", rootDir = null;
 const jobs = [], queue = []; let running = 0;
@@ -454,36 +505,237 @@ async function paginate(path, params = [], key = null) {
 
 // ---------------------------------------------------------------- connect
 try { if (!$("#baseUrl").value) $("#baseUrl").value = localStorage.getItem("canvasUrl") || ""; } catch (e) {}
-function enterApp(user, base, accounts) {
+let activeMode = "export", modeGeneration = 0, importRunning = false, importCourseLoad = 0, pendingImport = null;
+function showModeChoices() {
+  if (importRunning && !confirm("An import is in progress. Leave this screen? You can check its status in Canvas.")) return;
+  modeGeneration++;
+  ["#connectView", "#appView", "#importView"].forEach(s => $(s).classList.add("hidden"));
+  $("#modeView").classList.remove("hidden");
+}
+async function chooseMode(mode) {
+  const generation = ++modeGeneration;
+  activeMode = mode;
+  showErr($("#connectErr"), "");
+  $("#modeView").classList.add("hidden");
+  $("#connectTitle").textContent = mode === "import" ? "Connect to your destination Canvas" : "Connect to Canvas to export";
+  $("#connectDescription").textContent = mode === "import"
+    ? "Connect to the Canvas site where you want to import the course."
+    : "Connect with an admin token to select courses and export their content and records.";
+  $("#connectView").classList.remove("hidden");
+  try {
+    const s = await api("/api/status"); if (generation !== modeGeneration || !s.connected) return;
+    const me = (await cv({path: "/users/self"})).data;
+    if (generation !== modeGeneration) return;
+    await enterApp(me.name, s.base_url, []);
+  } catch (e) { if (generation === modeGeneration) showErr($("#connectErr"), e.message); }
+}
+$("#chooseExport").onclick = () => chooseMode("export");
+$("#chooseImport").onclick = () => chooseMode("import");
+$("#connectBack").onclick = showModeChoices;
+$("#importBack").onclick = showModeChoices;
+$("#importDisconnect").onclick = async () => {
+  if (busy() && !confirm("An export or import is still running. Disconnect anyway?")) return;
+  await api("/api/disconnect", {}); location.reload();
+};
+$("#btnChooseMode").onclick = () => { if (!busy() || confirm("Exports are still running. Return to the choices screen?")) showModeChoices(); };
+async function accountOptions(fallbackAccounts) {
+  let accounts = fallbackAccounts, incomplete = false;
+  try { accounts = await paginate("/accounts"); } catch (e) { incomplete = true; }
+  const byId = new Map(accounts.map(a => [String(a.id), a]));
+  const roots = accounts.filter(a => !a.parent_account_id || !byId.has(String(a.parent_account_id)));
+  for (const root of roots) {
+    try {
+      for (const a of await paginate(`/accounts/${root.id}/sub_accounts`, [["recursive", "true"]])) byId.set(String(a.id), a);
+    } catch (e) { incomplete = true; }
+  }
+  function accountLabel(a) {
+    const names = [], seen = new Set();
+    while (a && !seen.has(String(a.id))) {
+      seen.add(String(a.id)); names.unshift(a.name || `Account ${a.id}`);
+      a = byId.get(String(a.parent_account_id));
+    }
+    return names.join(" / ");
+  }
+  const options = [...byId.values()].map(a => ({id: a.id, label: accountLabel(a)}))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return {options, incomplete};
+}
+async function enterApp(user, base, fallbackAccounts) {
+  if (activeMode === "import") {
+    $("#openCanvas").href = base;
+    $("#importWho").textContent = `${user} on ${base.replace(/^https?:\/\//, "")}`;
+    $("#connectView").classList.add("hidden"); $("#importView").classList.remove("hidden");
+    if (importRunning) return;
+    setImportLocked(true);
+    $("#importStatus").textContent = "";
+    $("#importSelection").classList.add("hidden");
+    $("#importAccount").innerHTML = `<option value="">Loading accounts…</option>`;
+    $("#importCourse").innerHTML = `<option value="">Loading courses…</option>`;
+    const {options, incomplete} = await accountOptions(fallbackAccounts);
+    $("#importAccount").innerHTML = options.length ? options.map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("") : `<option value="">My courses</option>`;
+    if (incomplete) $("#importStatus").textContent = "Some accounts could not be loaded; check your Canvas permissions.";
+    setImportLocked(false);
+    await loadImportCourses();
+    return;
+  }
   $("#who").textContent = `${user} on ${base.replace(/^https?:\/\//, "")}`;
-  $("#account").innerHTML = accounts.length ? accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("")
-    : `<option value="">My courses</option>`;
-  $("#acctSection").classList.toggle("hidden", !accounts.length);
   $("#connectView").classList.add("hidden"); $("#appView").classList.remove("hidden");
-  setupSaveMode(); loadCourses(); renderJobs();
+  $("#account").innerHTML = `<option value="">Loading accounts…</option>`;
+  $("#account").disabled = true;
+  $("#tbody").innerHTML = `<tr><td colspan="7" class="loading">Loading accounts from Canvas.</td></tr>`;
+  setupSaveMode(); renderJobs();
+  const {options, incomplete} = await accountOptions(fallbackAccounts);
+  $("#account").innerHTML = options.length ? options.map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("")
+    : `<option value="">My courses</option>`;
+  $("#account").disabled = false;
+  $("#acctSection").classList.toggle("hidden", !options.length);
+  if (incomplete) toast("Some accounts could not be loaded. Check your Canvas permissions and reconnect to try again.");
+  loadCourses();
 }
 $("#connectForm").onsubmit = async e => {
   e.preventDefault(); showErr($("#connectErr"), "");
+  const generation = ++modeGeneration;
   const b = $("#btnConnect"); b.disabled = true; b.textContent = "Connecting";
   try {
     const d = await api("/api/connect", {base_url: $("#baseUrl").value, token: $("#token").value});
     try { localStorage.setItem("canvasUrl", d.base_url); } catch (e) {}
-    $("#token").value = ""; enterApp(d.user, d.base_url, d.accounts);
-  } catch (err) { showErr($("#connectErr"), err.message); }
+    $("#token").value = ""; if (generation === modeGeneration) await enterApp(d.user, d.base_url, d.accounts);
+  } catch (err) { if (generation === modeGeneration) showErr($("#connectErr"), err.message); }
   b.disabled = false; b.textContent = "Connect";
 };
-(async () => {   // already connected in this browser? skip the form
-  try {
-    const s = await api("/api/status"); if (!s.connected) return;
-    const me = (await cv({path: "/users/self"})).data;
-    let accounts = []; try { accounts = (await cv({path: "/accounts", params: [["per_page", 100]]})).data.map(a => ({id: a.id, name: a.name})); } catch (e) {}
-    enterApp(me.name, s.base_url, accounts);
-  } catch (e) {}
-})();
-function busy() { return jobs.some(j => !["done", "failed"].includes(j.status)); }
+function busy() { return importRunning || jobs.some(j => !["done", "failed"].includes(j.status)); }
 $("#btnDisconnect").onclick = async () => { if (busy() && !confirm("Exports are still running. Disconnect anyway?")) return; await api("/api/disconnect", {}); location.reload(); };
 $("#btnLock").onclick = async () => { if (busy() && !confirm("Exports are still running. Lock anyway?")) return; await api("/api/lock", {}); location.reload(); };
 window.addEventListener("beforeunload", e => { if (busy()) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---------------------------------------------------------------- course import
+async function importApi(path, body, multipart = false) {
+  // Never automatically retry an import mutation: Canvas may have accepted it.
+  const r = await fetch(path, {method: "POST", credentials: "same-origin",
+    headers: multipart ? {"X-Requested-With": "fetch"} : {"Content-Type": "application/json", "X-Requested-With": "fetch"},
+    body: multipart ? body : JSON.stringify(body)});
+  const result = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(result.error || `Request failed (HTTP ${r.status}). Check Canvas before retrying.`);
+  return result;
+}
+async function uploadDirectToCanvas(upload) {
+  // A normal browser form can post the file to Canvas storage without sending
+  // the file through Vercel or requiring cross-origin response access.
+  if (!upload || typeof upload.url !== "string" || !upload.params || typeof upload.params !== "object") throw new Error("Canvas did not provide a direct upload location.");
+  const entries = Object.entries(upload.params);
+  if (entries.some(([key, value]) => key === "file" || value === null || typeof value === "object")) throw new Error("Canvas returned unsupported upload parameters.");
+  const frame = document.createElement("iframe"), form = document.createElement("form"), fileInput = $("#importFile");
+  const placeholder = document.createComment("Restore the selected file input here");
+  const originalName = fileInput.getAttribute("name");
+  const wasDisabled = fileInput.disabled;
+  frame.name = `canvas-upload-${uid()}`; frame.style.display = "none";
+  form.method = "POST"; form.enctype = "multipart/form-data"; form.action = upload.url; form.target = frame.name; form.style.display = "none";
+  for (const [key, value] of entries) { const field = document.createElement("input"); field.type = "hidden"; field.name = key; field.value = String(value); form.appendChild(field); }
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Could not start the upload.")), 10000);
+      frame.onload = () => { clearTimeout(timer); resolve(); }; document.body.appendChild(frame);
+    });
+    fileInput.parentNode.insertBefore(placeholder, fileInput); fileInput.name = "file"; fileInput.disabled = false; form.appendChild(fileInput); document.body.appendChild(form);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("The upload is taking too long.")), 3 * 3600 * 1000);
+      frame.onload = () => { clearTimeout(timer); resolve(); };
+      HTMLFormElement.prototype.submit.call(form);
+    });
+  } finally {
+    if (placeholder.parentNode) placeholder.replaceWith(fileInput);
+    if (originalName === null) fileInput.removeAttribute("name"); else fileInput.setAttribute("name", originalName);
+    fileInput.disabled = wasDisabled;
+    form.remove(); frame.remove();
+  }
+}
+async function loadImportCourses() {
+  const requestId = ++importCourseLoad, aid = $("#importAccount").value;
+  $("#importCourse").disabled = true;
+  $("#importCourse").innerHTML = `<option value="">Loading courses…</option>`;
+  try {
+    const raw = aid ? await paginate(`/accounts/${aid}/courses`, [["state[]", "created"], ["state[]", "claimed"], ["state[]", "available"], ["state[]", "completed"]])
+                    : await paginate("/courses", [["state[]", "unpublished"], ["state[]", "available"], ["state[]", "completed"]]);
+    if (requestId !== importCourseLoad) return;
+    const list = raw.filter(c => c.id).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    $("#importCourse").innerHTML = `<option value="">Choose a course</option>` + list.map(c => `<option value="${esc(c.id)}">${esc(c.name || c.course_code || "Untitled")} (ID ${esc(c.id)})</option>`).join("");
+    $("#importCourse").disabled = false;
+  } catch (e) { if (requestId === importCourseLoad) { $("#importCourse").innerHTML = `<option value="">Could not load courses</option>`; $("#importStatus").textContent = e.message; } }
+}
+$("#importAccount").onchange = loadImportCourses;
+function setImportLocked(locked) {
+  ["#importAccount", "#importCourse", "#importFile", "#startImport"].forEach(s => $(s).disabled = locked);
+  $$("input[name=importScope]").forEach(el => el.disabled = locked);
+}
+async function waitForImport(cid, mid, selectionSubmitted = false, checkUpload = false) {
+  const started = Date.now(), path = `/courses/${cid}/content_migrations/${mid}`;
+  while (Date.now() - started < 3 * 3600 * 1000) {
+    const m = (await cv({path})).data;
+    if (checkUpload && m.workflow_state === "pre_processing" && Date.now() - started > 120000) throw new Error("Canvas has not confirmed the upload. Your Canvas storage may have rejected it.");
+    if (m.workflow_state === "waiting_for_select") {
+      if (selectionSubmitted) { $("#importStatus").textContent = "Canvas is starting the selected import. Keep this tab open."; await sleep(4000); continue; }
+      const categories = (await cv({path: path + "/selective_data"})).data;
+      const valid = categories.filter(c => /^copy\[all_[a-z0-9_]+\]$/.test(c.property || ""));
+      if (!valid.length) throw new Error("Canvas returned no selectable content categories. Check the migration in Canvas.");
+      $("#importCategories").innerHTML = valid.map(c => `<label><input type="checkbox" value="${esc(c.property)}">${esc(c.title || c.type || "Content")}${c.count == null ? "" : ` (${n(c.count)})`}</label>`).join("");
+      $("#importSelection").classList.remove("hidden");
+      $("#importStatus").textContent = "Package ready. Select the content categories to import.";
+      return;
+    }
+    if (m.workflow_state === "completed") {
+      let issueText = "";
+      try { const issues = await paginate(path + "/migration_issues"); if (issues.length) issueText = ` Canvas reported ${issues.length} issue(s); review the migration in Canvas.`; }
+      catch (e) { issueText = " Could not check Canvas for import issues; review the migration in Canvas."; }
+      $("#importStatus").textContent = `Course content import completed.${issueText}`;
+      pendingImport = null; importRunning = false; setImportLocked(false); return;
+    }
+    if (["failed", "pre_process_error"].includes(m.workflow_state)) throw new Error("Canvas reported that the import failed. Review the migration in Canvas.");
+    $("#importStatus").textContent = `Canvas is processing the package (${m.workflow_state || "working"}). Keep this tab open.`;
+    await sleep(4000);
+  }
+  throw new Error("Canvas is still processing. Check the migration in Canvas.");
+}
+function importFailed(e) {
+  $("#importStatus").textContent = `${e.message} Check the destination course's import history before trying again.`;
+  $("#importSelection").classList.add("hidden");
+  pendingImport = null; importRunning = false; setImportLocked(false);
+}
+$("#startImport").onclick = async () => {
+  const cid = $("#importCourse").value, f = $("#importFile").files[0], selective = $("input[name=importScope]:checked").value === "select";
+  if (!cid || !f || !/\.imscc$/i.test(f.name) || !f.size || f.size > 1000000000) {
+    $("#importStatus").textContent = "Choose a destination course and a nonempty .imscc file no larger than 1 GB."; return;
+  }
+  importRunning = true; setImportLocked(true); $("#importSelection").classList.add("hidden");
+  try {
+    $("#importStatus").textContent = "Preparing the upload in Canvas…";
+    const start = await importApi("/api/import_start", {course_id: cid, name: f.name, size: f.size, selective});
+    pendingImport = {cid, mid: start.migration_id};
+    if (f.size > 4000000) {
+      $("#importStatus").textContent = "Uploading directly to Canvas storage. Keep this tab open; large files may take a while.";
+      await uploadDirectToCanvas(start.direct_upload);
+      $("#importStatus").textContent = "Checking whether Canvas received the file…";
+      try { await importApi("/api/import_confirm", {upload_token: start.upload_token}); } catch (e) { /* Canvas may have already completed the redirect; check its migration state. */ }
+      await waitForImport(cid, start.migration_id, false, true);
+    } else {
+      const form = new FormData(); form.append("upload_token", start.upload_token); form.append("file", f);
+      $("#importStatus").textContent = "Uploading the course package…";
+      await importApi("/api/import_upload", form, true);
+      await waitForImport(cid, start.migration_id);
+    }
+  } catch (e) { importFailed(e); }
+};
+$("#confirmImport").onclick = async () => {
+  const properties = $$("#importCategories input:checked").map(el => el.value);
+  if (!pendingImport || !properties.length) { $("#importStatus").textContent = "Select at least one content category."; return; }
+  $("#confirmImport").disabled = true;
+  try {
+    const {cid, mid} = pendingImport;
+    await importApi("/api/import_select", {course_id: cid, migration_id: mid, properties});
+    $("#importSelection").classList.add("hidden");
+    await waitForImport(cid, mid, true);
+  } catch (e) { importFailed(e); }
+  $("#confirmImport").disabled = false;
+};
 
 // ---------------------------------------------------------------- tabs
 function showTab(name) {
@@ -542,25 +794,29 @@ function normalize(c) {
     teachers: (c.teachers || []).map(x => x.display_name).join(", "), account: c.account_name || ""};
 }
 async function loadCourses() {
-  accountId = $("#account").value;
+  const requestId = ++courseLoadRequest, currentAccountId = $("#account").value;
+  accountId = currentAccountId;
+  courses = []; selected.clear(); $("#selbar").classList.add("hidden");
+  $("#chkAll").checked = false; $("#chkAll").indeterminate = false; updatePlan();
   $("#tbody").innerHTML = `<tr><td colspan="7" class="loading">Loading courses from Canvas. Large accounts can take a minute.</td></tr>`;
   $("#facts").innerHTML = "";
   try {
     let st = $("#stateSel").value, raw;
-    if (accountId) {
+    if (currentAccountId) {
       const states = st === "all" ? ["created", "claimed", "available", "completed"] : [st];
-      raw = await paginate(`/accounts/${accountId}/courses`, [
+      raw = await paginate(`/accounts/${currentAccountId}/courses`, [
         ...["term", "total_students", "teachers", "storage_quota_used_mb", "account_name"].map(i => ["include[]", i]),
         ...states.map(s => ["state[]", s])]);
     } else {
       raw = await paginate("/courses", [...["term", "total_students", "teachers"].map(i => ["include[]", i]),
         ...["unpublished", "available", "completed"].map(s => ["state[]", s])]);
     }
-    courses = raw.filter(c => c.id).map(normalize); selected.clear();
+    if (requestId !== courseLoadRequest) return;
+    courses = raw.filter(c => c.id).map(normalize);
     const terms = [...new Set(courses.map(c => c.term || "No term"))].sort();
     $("#termFilter").innerHTML = `<option value="">All terms</option>` + terms.map(t => `<option>${esc(t)}</option>`).join("");
     render();
-  } catch (err) { $("#tbody").innerHTML = `<tr><td colspan="7"><div class="error">${esc(err.message)}</div></td></tr>`; }
+  } catch (err) { if (requestId === courseLoadRequest) $("#tbody").innerHTML = `<tr><td colspan="7"><div class="error">${esc(err.message)}</div></td></tr>`; }
 }
 function filtered() {
   const q = $("#search").value.trim().toLowerCase(), t = $("#termFilter").value;
