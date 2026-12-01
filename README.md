@@ -11,7 +11,7 @@ course content, people, grades, discussions and quiz results in bulk.
   - passes Canvas requests from your browser and uploads selected course packages
 - **Your browser** does the actual exporting. It queues the courses, waits for Canvas to
   package them, builds the CSV files, and saves everything.
-  - **Chrome or Edge:** files are saved straight into a folder you choose, sorted by term and course.
+  - **Chrome or Edge:** files are saved straight into a folder you choose, sorted by account hierarchy, term and course.
   - **Other browsers:** course packages download one by one, and people and records come as one .zip.
 
 Keep the tab open while exports run. Closing it stops them.
@@ -83,10 +83,14 @@ vercel --prod
 2. Enter your Canvas address (like `https://canvas.yourorg.edu`) and an admin access token.
    To make a token: in Canvas, go to **Account → Settings → New access token**.
 3. Choose **Where to save**: a folder (Chrome or Edge) or downloads.
-4. Use the account selector to choose an account or nested sub-account. Select courses,
-   pick what to export (or a preset), then click **Export N courses**. The accounts
+4. Open **Choose subaccounts** to search or expand the account tree, and check one or more accounts. Their courses,
+   including courses in nested subaccounts, are selected automatically. You can
+   still clear individual courses in the table. Choose the course state and what
+   to export (or a preset), then click **Export N courses**. Changing the account
+   selection or course state reloads and reselects the courses. The export summary
+   shows the selected items, destination, and an example folder path. The accounts
    available depend on the access token's Canvas permissions.
-5. Watch the **Exports** tab:
+5. Watch the **Exports** tab for overall progress and a completion summary:
    - Filter by status or type.
    - Click a finished export to see its files, then **Preview** or **Download** them.
    - Use **Download records (.zip)** for all people and records in one file.
@@ -122,6 +126,15 @@ may not retain linked images or files; review the course and Canvas import issue
 | Grades and submissions | `grades/gradebook.csv`, `submissions.csv`, `submission_comments.csv`, `assignments.csv` |
 | Discussions and announcements | `discussions/discussion_topics.csv`, `discussion_posts.csv`, `discussions_raw.json` |
 | Quiz results | `quiz_results/quiz_results.csv` |
+
+Folder exports follow `account / subaccount / term / course / file`, with account
+IDs in folder names to distinguish accounts with the same name. Records ZIPs use
+the same structure; individual package downloads go to Downloads without folders.
+Course folders and downloaded packages use the full course title, with characters
+that cannot be used in filenames replaced by underscores. Your operating system
+may limit filename lengths. If a package is downloaded directly from Canvas
+because its storage does not allow access from this site, Canvas or the browser
+chooses its filename; the manifest still contains the full course title.
 
 The **Export all users** button uses the currently selected account or sub-account
 and saves `_account_<id>/account_users.csv`. The users returned depend on Canvas
