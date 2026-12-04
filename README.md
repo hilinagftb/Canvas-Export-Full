@@ -14,7 +14,9 @@ course content, people, grades, discussions and quiz results in bulk.
   - **Chrome or Edge:** files are saved straight into a folder you choose, sorted by account hierarchy, term and course.
   - **Other browsers:** course packages download one by one, and people and records come as one .zip.
 
-Keep the tab open while exports run. Closing it stops them.
+Keep the tab open while exports run. If the tab is closed or reloaded, your progress is kept in
+this browser: reopen the site, reconnect, and click **Resume exports** to continue where you stopped.
+Finished exports are not repeated.
 
 **Your Canvas must be reachable from the internet.** Vercel's servers contact Canvas
 directly. If your Canvas only works inside your office network or VPN, a Vercel
@@ -82,7 +84,9 @@ vercel --prod
 1. Open the site and enter the passcode. Choose **Export courses** or **Import a course**.
 2. Enter your Canvas address (like `https://canvas.yourorg.edu`) and an admin access token.
    To make a token: in Canvas, go to **Account → Settings → New access token**.
-3. Choose **Where to save**: a folder (Chrome or Edge) or downloads.
+3. Choose **Where to save**: a folder (Chrome or Edge) or downloads, and a **Folder layout**:
+   with accounts and subaccounts, without subaccounts (term / course), or course folders only.
+   Full course names are kept; a name is only shortened if it exceeds the 255-byte file name limit.
 4. Open **Choose subaccounts** to search or expand the account tree, and check one or more accounts. Their courses,
    including courses in nested subaccounts, are selected automatically. You can
    still clear individual courses in the table. Choose the course state and what
@@ -95,6 +99,10 @@ vercel --prod
    - Click a finished export to see its files, then **Preview** or **Download** them.
    - Use **Download records (.zip)** for all people and records in one file.
    - Use **Download manifest** for a list of every export with its status.
+   - Use **Pause** / **Resume** to hold the queue; running exports finish first.
+   - Use **Clear history** to forget finished exports so they can be exported again.
+6. Courses that are already exported are marked in the table. Use the **Not exported yet**
+   filter to find what's left. Press <kbd>/</kbd> to jump to the course search.
 
 **View people** on any course shows everyone enrolled, with search, role filters and a CSV
 download. It doesn't need an export.

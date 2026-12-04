@@ -127,7 +127,7 @@
   .tab[aria-selected=true] .badge { background: var(--gold); color: var(--ink); }
   .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 20px 20px; gap: 12px; }
 
-  .filters { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr)) auto; gap: 8px; }
+  .filters { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(130px, 1fr)) auto; gap: 8px; }
   .account-picker { position: relative; min-width: 0; }
   .account-picker summary { cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 9px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .account-menu { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(460px, 85vw); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 35px #14261b24; }
@@ -156,7 +156,7 @@
   tbody tr:last-child td { border-bottom: 0; }
   tbody tr:hover td { background: var(--sunken); }
   tr.sel td { background: var(--accent-soft) !important; }
-  .num { text-align: right; }
+  .num { text-align: right; white-space: nowrap; }
   td.check, th.check { width: 40px; padding-right: 0; }
   td input[type=checkbox], th input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
   .cname { font-weight: 500; overflow-wrap: anywhere; }
@@ -170,6 +170,7 @@
   .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .s-available, .s-done { color: var(--ok); }
   .s-created, .s-claimed, .s-queued { color: var(--muted); }
+  .s-paused { color: var(--gold); }
   .s-completed { color: var(--info); }
   .s-deleted, .s-failed { color: var(--bad); }
   .s-requesting, .s-exporting, .s-downloading, .s-verifying, .s-collecting { color: var(--warn); }
@@ -260,6 +261,48 @@
   .drawer-body { flex: 1; overflow: auto; }
   .drawer-body table td, .drawer-body table th { white-space: nowrap; font-size: 13px; }
   .drawer-body th { background: #fff; }
+
+  /* ---------- modern refresh ---------- */
+  :root { --radius: 14px; --shadow-sm: 0 1px 2px rgba(20,38,27,.06), 0 1px 3px rgba(20,38,27,.05);
+          --shadow: 0 4px 6px -2px rgba(20,38,27,.05), 0 14px 28px -8px rgba(20,38,27,.12); }
+  body { background: radial-gradient(1100px 520px at 100% -10%, #E3EFE6 0%, transparent 60%), var(--bg); }
+  .connect-box { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 34px 32px; box-shadow: var(--shadow); }
+  .connect-box > p { margin-bottom: 24px; }
+  .mode-option { border-radius: 14px; transition: border-color .15s, background .15s, transform .15s, box-shadow .15s; }
+  .mode-option:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  input[type=text], input[type=password], input[type=search], select { border-radius: 10px; }
+  .btn { border-radius: 10px; transition: background .15s, border-color .15s, box-shadow .15s, transform .05s; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn.primary { box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 6px 14px -6px rgba(16,96,48,.55); }
+  .topbar { background: linear-gradient(100deg, #0B4722, var(--accent) 55%, #1C7D45); border-bottom: 0;
+            box-shadow: 0 2px 0 var(--gold), 0 8px 22px -10px rgba(16,48,28,.55); position: relative; z-index: 3; }
+  .topbar .btn { border-radius: 999px; }
+  aside { box-shadow: 1px 0 0 var(--line); }
+  .opt, .chip, .customize { border-radius: 12px; }
+  .side-foot { box-shadow: 0 -8px 18px -14px rgba(20,38,27,.25); }
+  .tabs { background: transparent; border-bottom: 0; padding: 14px 20px 0; gap: 6px; }
+  .tab { border: 1px solid transparent; border-radius: 999px; padding: 7px 14px; margin: 0; transition: background .15s; }
+  .tab:hover { background: var(--surface); }
+  .tab[aria-selected=true] { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-sm); }
+  .table-card, .dashboard { box-shadow: var(--shadow-sm); }
+  th { background: #FAFCFA; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; font-weight: 600; }
+  .account-picker summary { white-space: normal; overflow-wrap: anywhere; border-radius: 10px; }
+  .dashboard-top strong { font-size: 30px; line-height: 1; color: var(--accent); letter-spacing: -.02em; }
+  .dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .dashboard-stats span { background: var(--sunken); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; }
+  .dashboard .bar { height: 10px; border: 0; }
+  .dashboard .bar i { background: linear-gradient(90deg, var(--accent), #2FA35F); }
+  .done-pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11.5px; font-weight: 500;
+               color: var(--ok); background: var(--ok-soft); border-radius: 999px; padding: 1px 9px; overflow-wrap: anywhere; }
+  .done-pill:empty { display: none; }
+  .resumebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px;
+               background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold), transparent 40%); font-size: 13.5px; }
+  .resumebar span { margin-right: auto; }
+  .plan .note-ok { display: block; color: var(--ok); font-size: 12.5px; margin-top: 2px; }
+  .layout-pick { margin-top: 14px; }
+  .layout-pick h3 { font-size: 12.5px; font-weight: 600; margin: 0 0 8px; }
+  .layout-pick .opt span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+  kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface); color: var(--muted); }
 
   @media (max-width: 960px) {
     .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; height: auto; min-height: 100vh; }
@@ -399,11 +442,20 @@
         <h2>Where to save</h2>
         <p>Exports run in this browser tab. Keep it open until they finish.</p>
         <label class="opt" id="optFolder"><input type="radio" name="savemode" value="folder">
-          <div><b>Into a folder on this computer</b><span>Everything is saved in the Canvas account hierarchy, then by term and course. Works in Chrome and Edge.</span></div></label>
+          <div><b>Into a folder on this computer</b><span>Organized using the folder layout below. Works in Chrome and Edge.</span></div></label>
         <label class="opt"><input type="radio" name="savemode" value="download">
           <div><b>As downloads</b><span>Course packages go to your Downloads folder one by one. People and records are collected into one .zip you download at the end.</span></div></label>
         <div class="row-actions" id="folderRow"><button class="btn sm" id="btnFolder">Choose folder</button><span class="sub" id="folderName">No folder chosen</span></div>
         <p class="sub hidden" id="saveLocked">The destination can be changed when the current exports finish.</p>
+        <div class="layout-pick">
+          <h3>Folder layout</h3>
+          <label class="opt"><input type="radio" name="layout" value="hierarchy">
+            <div><b>With accounts and subaccounts</b><span>Account / Subaccount / Term / Course</span></div></label>
+          <label class="opt"><input type="radio" name="layout" value="term">
+            <div><b>Without subaccounts</b><span>Term / Course</span></div></label>
+          <label class="opt"><input type="radio" name="layout" value="flat">
+            <div><b>Course folders only</b><span>Course</span></div></label>
+        </div>
       </div>
 
       <div class="side-section hidden" id="acctSection">
@@ -429,7 +481,7 @@
     <!-- Courses -->
     <section class="panel" id="tab-courses">
       <div class="filters">
-        <input type="search" id="search" placeholder="Search by course, code, SIS ID or teacher" aria-label="Search courses">
+        <input type="search" id="search" placeholder="Search course, code, SIS ID or teacher  ( / )" aria-label="Search courses">
         <details class="account-picker" id="accountPicker"><summary id="accountSummary">Loading accounts…</summary><div class="account-menu">
           <input type="search" id="accountSearch" placeholder="Search accounts" aria-label="Search accounts">
           <p>Choose accounts to include their courses and nested subaccounts.</p>
@@ -443,8 +495,14 @@
           <option value="deleted">Deleted</option>
         </select>
         <select id="termFilter" aria-label="Term"></select>
+        <select id="doneFilter" aria-label="Export status">
+          <option value="">Any export status</option>
+          <option value="todo">Not exported yet</option>
+          <option value="done">Already exported</option>
+        </select>
         <button class="btn" id="btnReload" title="Reload from Canvas">Reload</button>
       </div>
+      <div class="resumebar hidden" id="resumeBar" role="status"></div>
       <div class="facts" id="facts"></div>
       <div class="error hidden" id="accountNotice" role="alert"></div>
       <div class="selbar hidden" id="selbar"></div>
@@ -471,9 +529,11 @@
         <div class="qfilters" id="qfilters"></div>
         <select id="qtype" aria-label="Filter by export type"></select>
         <span style="flex:1"></span>
+        <button class="btn sm" id="btnPause">Pause</button>
         <button class="btn sm" id="btnRetry">Retry failed</button>
         <button class="btn sm" id="btnZip">Download records (.zip)</button>
         <button class="btn sm" id="btnManifest">Download manifest</button>
+        <button class="btn sm ghost" id="btnClear" title="Forget finished and interrupted exports">Clear history</button>
       </div>
       <div class="path" id="saveNote"></div>
       <div class="table-card">
@@ -511,10 +571,15 @@ const n = x => Number(x || 0).toLocaleString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uid = () => Math.random().toString(36).slice(2, 12);
 const safe = (s, max = 60) => (String(s || "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "untitled").slice(0, max);
+// File and folder names may be at most 255 bytes, so keep every character that fits.
+const utf8Len = s => { let b = 0; for (const ch of String(s)) { const c = ch.codePointAt(0); b += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return b; };
+const fitBytes = (s, max = 240) => { if (utf8Len(s) <= max) return s; let out = "", b = 0;
+  for (const ch of s) { const l = utf8Len(ch); if (b + l > max) break; out += ch; b += l; } return out.trimEnd(); };
+const fsName = s => fitBytes(String(s || "").replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, "_").replace(/[. ]+$/g, "").trim()) || "untitled";
 // Keep the whole course title, including non-Latin characters, in export names.
-const courseTitle = c => String(c.name || c.course_code || "untitled")
-  .replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, "_").replace(/[. ]+$/g, "") || "untitled";
-const courseFilePrefix = c => `${c.id}_${courseTitle(c)}`;
+const courseTitle = c => fsName(c.name || c.course_code || "untitled");
+const courseFilePrefix = c => fitBytes(`${c.id}_${courseTitle(c)}`);
+const downloadName = (c, name) => `${fitBytes(courseFilePrefix(c), 250 - utf8Len(name))}_${name}`;
 const nowStr = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 const text = h => { if (!h) return ""; const d = document.createElement("div");
   d.innerHTML = String(h).replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, "\n"); return (d.textContent || "").replace(/\n{3,}/g, "\n\n").trim(); };
@@ -523,7 +588,7 @@ const STATE_LABEL = {available: "Published", created: "Unpublished", claimed: "U
 const TYPE_LABEL = {common_cartridge: "Course package", zip: "Course files", qti: "Quizzes (QTI)", people: "People",
   grades: "Grades and submissions", discussions: "Discussions", quiz_results: "Quiz results", account_users: "All account users"};
 const JOB_LABEL = {queued: "Waiting", requesting: "Starting", exporting: "Canvas is packaging", downloading: "Downloading",
-  verifying: "Checking file", collecting: "Collecting records", saving: "Saving", done: "Done", failed: "Failed"};
+  verifying: "Checking file", collecting: "Collecting records", saving: "Saving", done: "Done", failed: "Failed", paused: "Paused"};
 const PRESETS = {archive: ["common_cartridge", "zip", "people", "grades", "discussions", "quiz_results"],
   move: ["common_cartridge"], records: ["people", "grades", "discussions", "quiz_results"]};
 const CONTENT = {common_cartridge: "course.imscc", zip: "files.zip", qti: "quizzes_qti.zip"};
@@ -535,9 +600,63 @@ let onlySelected = false, qStatus = "all", qType = "", openJobs = new Set();
 let saveMode = window.showDirectoryPicker ? "folder" : "download", rootDir = null;
 const jobs = [], queue = []; let running = 0;
 const manifest = [];
+let currentBase = "", progressReady = false;
 
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 4000); }
 function showErr(el, msg) { el.textContent = msg; el.classList.toggle("hidden", !msg); }
+
+// ---------------------------------------------------------------- saved progress
+// Exports, records and settings are kept in this browser (IndexedDB), per Canvas site,
+// so a reload picks up where it stopped instead of starting over.
+const hasStore = typeof indexedDB !== "undefined";
+const store = (() => {
+  let db = null;
+  const open = () => db || (db = new Promise((resolve, reject) => {
+    const r = indexedDB.open("canvas-export", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+  }));
+  const run = (mode, fn) => open().then(d => new Promise((resolve, reject) => {
+    const t = d.transaction("kv", mode), r = fn(t.objectStore("kv"));
+    t.oncomplete = () => resolve(r.result); t.onerror = t.onabort = () => reject(t.error);
+  }));
+  return {get: k => run("readonly", s => s.get(k)), set: (k, v) => run("readwrite", s => s.put(v, k)), del: k => run("readwrite", s => s.delete(k))};
+})();
+let saveTimer = null;
+function saveSoon() {
+  if (!hasStore || !progressReady || saveTimer) return;
+  saveTimer = setTimeout(() => { saveTimer = null; saveProgress(); }, 800);
+}
+function saveProgress() {
+  const state = {savedAt: Date.now(), manifest,
+    jobs: jobs.map(({files, ...j}) => ({...j, files: (files || []).map(({body, blob, ...f}) => ({...f, stored: body != null}))})),
+    settings: {types: chosenTypes(), saveMode, folderLayout, accounts: [...selectedAccounts], courses: [...selected], state: $("#stateSel").value}};
+  return store.set(`progress:${currentBase}`, state).catch(() => {});
+}
+async function restoreProgress(base) {
+  currentBase = base; progressReady = false;
+  if (!hasStore) { progressReady = true; return null; }
+  let saved = null;
+  try { saved = await store.get(`progress:${base}`); if (!rootDir) rootDir = (await store.get("folder")) || null; } catch (e) {}
+  if (saved && !jobs.length) {
+    for (const j of saved.jobs || []) {
+      // Anything unfinished was interrupted by the reload; it waits for Resume.
+      if (!["done", "failed"].includes(j.status)) Object.assign(j, {status: "paused", progress: 0});
+      if (j.files.some(f => f.stored)) {
+        try { const bodies = (await store.get(`files:${j.id}`)) || []; j.files.forEach((f, i) => { if (bodies[i] != null) f.body = bodies[i]; }); } catch (e) {}
+      }
+      jobs.push(j);
+    }
+    manifest.push(...(saved.manifest || []));
+    const s = saved.settings || {};
+    if (s.types) $$("aside .opt input[type=checkbox]").forEach(i => i.checked = s.types.includes(i.value));
+    if (s.saveMode === "download" || (s.saveMode === "folder" && window.showDirectoryPicker)) saveMode = s.saveMode;
+    if (LAYOUTS[s.folderLayout]) folderLayout = s.folderLayout;
+    if (s.state) $("#stateSel").value = s.state;
+  }
+  progressReady = true;
+  return saved;
+}
 
 // ---------------------------------------------------------------- server calls
 async function api(path, body) {
@@ -645,14 +764,20 @@ async function enterApp(user, base, fallbackAccounts) {
   $("#connectView").classList.add("hidden"); $("#appView").classList.remove("hidden");
   $("#accountSummary").textContent = "Loading accounts…";
   $("#tbody").innerHTML = `<tr><td colspan="7" class="loading">Loading accounts from Canvas.</td></tr>`;
-  setupSaveMode(); renderJobs();
+  const restoredBefore = jobs.length, saved = await restoreProgress(base);
+  setupSaveMode(); setupLayout(); renderJobs();
   const {options, incomplete} = await accountOptions(fallbackAccounts);
-  exportAccounts = options; selectedAccounts = new Set();
+  exportAccounts = options;
+  const known = new Set(options.map(a => a.id));
+  selectedAccounts = new Set((saved?.settings?.accounts || []).filter(id => known.has(id)));
+  pendingSelection = saved?.settings?.courses || null;
   accountExpanded = new Set(options.filter(a => a.path.length === 1).map(a => a.id));
+  options.filter(a => selectedAccounts.has(a.id)).forEach(a => a.path.slice(0, -1).forEach(p => accountExpanded.add(p.id)));
   $("#accountSearch").value = ""; renderAccountTree();
   updateAccountSelection();
   showErr($("#accountNotice"), incomplete ? "Some accounts could not be loaded. Check your Canvas permissions and reconnect to try again." : "");
   loadCourses();
+  if (!restoredBefore && jobs.length) toast(`Restored ${n(jobs.length)} export${jobs.length === 1 ? "" : "s"} from your last session.`);
 }
 $("#connectForm").onsubmit = async e => {
   e.preventDefault(); showErr($("#connectErr"), "");
@@ -665,7 +790,7 @@ $("#connectForm").onsubmit = async e => {
   } catch (err) { if (generation === modeGeneration) showErr($("#connectErr"), err.message); }
   b.disabled = false; b.textContent = "Connect";
 };
-function busy() { return importRunning || jobs.some(j => !["done", "failed"].includes(j.status)); }
+function busy() { return importRunning || jobs.some(j => !["done", "failed", "paused"].includes(j.status)); }
 $("#btnDisconnect").onclick = async () => { if (busy() && !confirm("Exports are still running. Disconnect anyway?")) return; await api("/api/disconnect", {}); location.reload(); };
 $("#btnLock").onclick = async () => { if (busy() && !confirm("Exports are still running. Lock anyway?")) return; await api("/api/lock", {}); location.reload(); };
 window.addEventListener("beforeunload", e => { if (busy()) { e.preventDefault(); e.returnValue = ""; } });
@@ -816,6 +941,9 @@ function setupSaveMode() {
   $$("input[name=savemode]").forEach(r => { r.checked = r.value === saveMode; r.onchange = () => { saveMode = r.value; updateSaveUI(); }; });
   updateSaveUI();
 }
+function setupLayout() {
+  $$("input[name=layout]").forEach(r => { r.checked = r.value === folderLayout; r.onchange = () => { folderLayout = r.value; updatePlan(); }; });
+}
 function updateSaveUI() {
   $("#folderRow").classList.toggle("hidden", saveMode !== "folder");
   $("#folderName").textContent = rootDir ? `Saving into “${rootDir.name}”` : "No folder chosen yet";
@@ -826,6 +954,7 @@ function updateSaveUI() {
 }
 async function pickFolder() {
   try { rootDir = await window.showDirectoryPicker({id: "canvas-exports", mode: "readwrite"}); } catch (e) { /* cancelled */ }
+  if (rootDir && hasStore) store.set("folder", rootDir).catch(() => {});  // remembered so a reload can keep saving here
   updateSaveUI(); return !!rootDir;
 }
 $("#btnFolder").onclick = pickFolder;
@@ -904,6 +1033,7 @@ $("#accountList").addEventListener("click", e => {
 });
 $("#accountSearch").addEventListener("input", renderAccountTree);
 $("#btnReload").onclick = loadCourses; $("#stateSel").onchange = loadCourses;
+let pendingSelection = null;  // course selection restored from the last session
 function normalize(c) {
   const t = c.term || {};
   return {id: c.id, name: c.name || "", course_code: c.course_code || "", sis_course_id: c.sis_course_id || "",
@@ -940,25 +1070,39 @@ async function loadCourses() {
     if (requestId !== courseLoadRequest) return;
     courses = [...new Map(raw.filter(c => c.id).map(c => [String(c.id), normalize(c)])).values()];
     if (accounts.length) courses.forEach(c => selected.add(c.id));
+    if (pendingSelection) {
+      const keep = new Set(pendingSelection.map(String)); pendingSelection = null;
+      selected.clear(); courses.forEach(c => keep.has(String(c.id)) && selected.add(c.id));
+    }
     const terms = [...new Set(courses.map(c => c.term || "No term"))].sort();
     $("#termFilter").innerHTML = `<option value="">All terms</option>` + terms.map(t => `<option>${esc(t)}</option>`).join("");
     render();
   } catch (err) { if (requestId === courseLoadRequest) $("#tbody").innerHTML = `<tr><td colspan="7"><div class="error" role="alert">Could not load all selected courses: ${esc(err.message)}. Check your Canvas permissions and use Reload to try again.</div></td></tr>`; }
 }
+function exportedTypes() {  // course id -> export types that finished
+  const m = new Map();
+  jobs.forEach(j => { if (j.status !== "done") return; const k = String(j.course.id); if (!m.has(k)) m.set(k, new Set()); m.get(k).add(j.type); });
+  return m;
+}
+const isExported = (c, done) => { const d = done.get(String(c.id)), t = chosenTypes(); return !!d && (!t.length || t.every(k => d.has(k))); };
+const exportedPill = (c, done) => { const d = done.get(String(c.id)); return d ? `✓ Exported: ${esc([...d].map(t => TYPE_LABEL[t] || t).join(", "))}` : ""; };
+function markExported(c) { const box = document.getElementById(`done-${c.id}`); if (box) box.innerHTML = exportedPill(c, exportedTypes()); }
 function filtered() {
-  const q = $("#search").value.trim().toLowerCase(), t = $("#termFilter").value;
+  const q = $("#search").value.trim().toLowerCase(), t = $("#termFilter").value, df = $("#doneFilter").value, done = exportedTypes();
   return courses.filter(c => (!onlySelected || selected.has(c.id)) && (!t || (c.term || "No term") === t) &&
+    (!df || (df === "done") === isExported(c, done)) &&
     (!q || [c.name, c.course_code, c.sis_course_id, c.teachers, String(c.id)].some(v => (v || "").toLowerCase().includes(q))))
   .sort((a, b) => { const x = a[sortKey] ?? "", y = b[sortKey] ?? "";
     return (typeof x === "number" || typeof y === "number" ? (Number(x) || 0) - (Number(y) || 0) : String(x).localeCompare(String(y))) * sortDir; });
 }
 function render() {
-  const rows = filtered();
+  const rows = filtered(), done = exportedTypes();
   $("#tbody").innerHTML = rows.map(c => `
     <tr class="${selected.has(c.id) ? "sel" : ""}">
       <td class="check"><input type="checkbox" class="chk" data-id="${c.id}" ${selected.has(c.id) ? "checked" : ""} aria-label="Select ${esc(c.name)}"></td>
       <td><div class="cname">${esc(c.name)}</div>
         <div class="sub">${esc([c.course_code, c.sis_course_id && "SIS " + c.sis_course_id, "ID " + c.id].filter(Boolean).join(", "))}</div>
+        <div class="done-pill" id="done-${c.id}">${exportedPill(c, done)}</div>
         <div class="row-actions" style="margin-top:4px"><button class="linkbtn" data-people="${c.id}">View people</button><button class="linkbtn" data-sum="${c.id}">Show contents</button></div>
         <div class="counts" id="det-${c.id}"></div></td>
       <td>${esc(c.term || "")}</td>
@@ -976,8 +1120,10 @@ function render() {
   const selShown = rows.filter(c => selected.has(c.id)).length, bar = $("#selbar");
   if (selected.size) {
     const st = courses.filter(c => selected.has(c.id)).reduce((a, c) => a + (c.students || 0), 0);
+    const already = courses.filter(c => selected.has(c.id) && isExported(c, done)).length;
     bar.innerHTML = `<span><b>${n(selected.size)}</b> course${selected.size > 1 ? "s" : ""} selected` +
       (selShown !== selected.size ? ` (${n(selShown)} in this view)` : "") + `, <b>${n(st)}</b> student enrollments` +
+      (already ? `, <b>${n(already)}</b> already exported` : "") +
       (chosenTypes().length ? `, <b>${n(selected.size * chosenTypes().length)}</b> exports ready` : "") + `</span>` +
       `<button class="btn sm" id="selShow">${onlySelected ? "Show all" : "Show only selected"}</button><button class="btn sm" id="selClear">Clear selection</button>`;
     bar.classList.remove("hidden");
@@ -1002,7 +1148,11 @@ $("#tbody").addEventListener("click", async e => {
   }
 });
 $("#chkAll").onchange = e => { filtered().forEach(c => e.target.checked ? selected.add(c.id) : selected.delete(c.id)); render(); };
-["#search", "#termFilter"].forEach(s => $(s).addEventListener("input", render));
+["#search", "#termFilter", "#doneFilter"].forEach(s => $(s).addEventListener("input", render));
+document.addEventListener("keydown", e => {  // "/" jumps to course search
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || "") || $("#appView").classList.contains("hidden")) return;
+  e.preventDefault(); showTab("courses"); $("#search").focus();
+});
 $$("th[data-k]").forEach(th => {
   th.onclick = () => { const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : 1; sortKey = k; render(); };
   th.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); th.click(); } };
@@ -1019,6 +1169,9 @@ function updatePlan() {
   else if (!t.length) $("#plan").innerHTML = `<strong>${n(s)} course${s > 1 ? "s" : ""}</strong>Choose at least one thing to export.`;
   else $("#plan").innerHTML = `<strong>${n(s * t.length)} export${s * t.length > 1 ? "s" : ""}</strong>${n(s)} course${s > 1 ? "s" : ""}, ${t.length} item${t.length > 1 ? "s" : ""} each` +
     (selMb && (t.includes("common_cartridge") || t.includes("zip")) ? `, about ${fmtMB(selMb)} of files` : "");
+  const skip = s && t.length ? courses.filter(c => selected.has(c.id))
+    .reduce((a, c) => a + t.filter(k => jobs.some(j => j.course.id === c.id && j.type === k && j.status === "done")).length, 0) : 0;
+  if (skip) $("#plan").innerHTML += `<span class="note-ok">✓ ${n(skip)} already exported and will be skipped</span>`;
   const FILES = {common_cartridge: "course.imscc", zip: "files.zip", qti: "quizzes_qti.zip", people: "people.csv, sections.csv, groups.csv",
     grades: "gradebook.csv, submissions.csv, comments, assignments.csv", discussions: "topics, posts and replies (CSV + JSON)", quiz_results: "quiz_results.csv"};
   const stud = courses.filter(c => selected.has(c.id)).reduce((a, c) => a + (c.students || 0), 0);
@@ -1027,12 +1180,14 @@ function updatePlan() {
   $$(".chip").forEach(ch => { const p = PRESETS[ch.dataset.preset]; ch.setAttribute("aria-pressed", String(p.length === t.length && p.every(k => t.includes(k)))); });
   const example = courses.find(c => selected.has(c.id));
   const destination = saveMode === "folder" ? (rootDir ? `Folder: ${rootDir.name}` : "Choose a folder when you start") : "Downloads and records ZIP";
-  const preview = example && saveMode === "folder" ? [...courseParts(example), "…"].join(" / ") : "";
+  const preview = example ? [...courseParts(example), "…"].join(" / ") : "";
   $("#exportSummary").innerHTML = `<b>Export summary</b><p>${selectedAccounts.size ? `${n(selectedAccounts.size)} account${selectedAccounts.size === 1 ? "" : "s"} selected · ` : ""}${n(s)} course${s === 1 ? "" : "s"}</p>` +
-    `<p>${esc(t.length ? t.map(k => TYPE_LABEL[k]).join(", ") : "No export items selected")}</p><p>${esc(destination)}</p>` +
-    (preview ? `<code>Example: ${esc(preview)}</code>` : saveMode === "download" ? `<p>Packages download individually; records are collected into a ZIP.</p>` : "");
+    `<p>${esc(t.length ? t.map(k => TYPE_LABEL[k]).join(", ") : "No export items selected")}</p><p>${esc(destination)} · ${esc(LAYOUTS[folderLayout])}</p>` +
+    (saveMode === "download" ? `<p>Packages download individually; records are collected into a ZIP.</p>` : "") +
+    (preview ? `<code>Example: ${esc(preview)}</code>` : "");
   btn.disabled = !s || !t.length;
   btn.textContent = s ? `Export ${n(s)} course${s > 1 ? "s" : ""}` : "Export";
+  saveSoon();
 }
 
 // ---------------------------------------------------------------- CSV helpers
@@ -1176,20 +1331,26 @@ const EXPORTERS = {
 
 // ---------------------------------------------------------------- job runner
 let renderTimer = null;
-const renderSoon = () => { if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; renderJobs(); }, 400); };
+const renderSoon = () => { saveSoon(); if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; renderJobs(); }, 400); };
 const setJob = (j, o) => { Object.assign(j, o); renderSoon(); };
+const LAYOUTS = {hierarchy: "Account / Subaccount / Term / Course", term: "Term / Course", flat: "Course folders only"};
 const courseParts = c => c.parts || [
-  ...(exportAccounts.find(a => a.id === c.account_id)?.path || (c.account_id ? [{id: c.account_id, name: `Account ${c.account_id}`}] : []))
-    .map(a => `${a.id}_${courseTitle(a)}`),
-  safe(c.term || "no_term"), courseFilePrefix(c)];
+  ...(folderLayout !== "hierarchy" ? [] : (exportAccounts.find(a => a.id === c.account_id)?.path || (c.account_id ? [{id: c.account_id, name: `Account ${c.account_id}`}] : []))
+    .map(a => `${a.id}_${courseTitle(a)}`)),
+  ...(folderLayout === "flat" ? [] : [fsName(c.term || "no_term")]), courseFilePrefix(c)];
+let folderLayout = "hierarchy";
 
 function enqueue(course, type) {
-  if (jobs.some(j => j.course.id === course.id && j.type === type && j.status !== "failed")) return false;
+  const existing = jobs.find(j => j.course.id === course.id && j.type === type && j.status !== "failed");
+  if (existing) {  // an export interrupted by a reload picks up again instead of starting a duplicate
+    if (existing.status !== "paused") return false;
+    existing.status = "queued"; queue.push(existing); pump(); return true;
+  }
   const j = {id: uid(), course, type, status: "queued", progress: 0, files: []};
   jobs.push(j); queue.push(j); pump(); return true;
 }
 function pump() {
-  while (running < PARALLEL && queue.length) {
+  while (!queuePaused && running < PARALLEL && queue.length) {
     const j = queue.shift(); running++;
     runJob(j).finally(() => { running--; pump(); renderSoon(); });
   }
@@ -1198,26 +1359,33 @@ async function runJob(j) {
   j.saveMode = saveMode;
   j.destination = j.saveMode === "folder" && rootDir ? `Folder: ${rootDir.name}` : "Downloads / records ZIP";
   try {
-    setJob(j, {status: "requesting", progress: 0, error: null, warning: "", files: []});
+    setJob(j, {status: "requesting", progress: 0, error: null, warning: "", files: [], startedAt: Date.now(), finishedAt: null});
     if (CONTENT[j.type]) await runContent(j); else await runRecords(j);
-    setJob(j, {status: "done", progress: 100});
-  } catch (e) { setJob(j, {status: "failed", error: String(e.message || e).slice(0, 300)}); }
-  addManifest(j);
+    setJob(j, {status: "done", progress: 100, finishedAt: Date.now()});
+  } catch (e) { setJob(j, {status: "failed", error: String(e.message || e).slice(0, 300), finishedAt: Date.now()}); }
+  addManifest(j); markExported(j.course); updatePlan();
 }
 async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
 async function runContent(j) {
   const cid = j.course.id, name = CONTENT[j.type];
-  let exp = (await cv({method: "POST", path: `/courses/${cid}/content_exports`, data: {export_type: j.type}})).data;
+  let exp = null;
+  if (j.exportId) {  // resume the Canvas export started before the page was reloaded
+    try { exp = (await cv({path: `/courses/${cid}/content_exports/${j.exportId}`})).data; } catch (e) {}
+    if (exp && exp.workflow_state === "failed") exp = null;
+  }
+  if (!exp) {
+    exp = (await cv({method: "POST", path: `/courses/${cid}/content_exports`, data: {export_type: j.type}})).data;
+    setJob(j, {exportId: exp.id});
+  }
   setJob(j, {status: "exporting"});
   const start = Date.now();
-  for (;;) {
+  while (exp.workflow_state !== "exported") {
+    if (exp.workflow_state === "failed") { j.exportId = null; throw new Error("Canvas reported the export as failed"); }
     if (Date.now() - start > EXPORT_TIMEOUT_MS) throw new Error("Canvas took too long to package this course");
     await sleep(POLL_MS);
     exp = (await cv({path: `/courses/${cid}/content_exports/${exp.id}`})).data;
     if (exp.progress_url) { try { setJob(j, {progress: (await cv({url: exp.progress_url})).data.completion || j.progress}); } catch (e) {} }
-    if (exp.workflow_state === "exported") break;
-    if (exp.workflow_state === "failed") throw new Error("Canvas reported the export as failed");
   }
   const att = exp.attachment || {}; if (!att.url) throw new Error("Export finished but Canvas gave no download link");
   setJob(j, {status: "downloading", progress: 100});
@@ -1245,8 +1413,8 @@ async function runContent(j) {
     setJob(j, {status: "saving"});
     const parts = courseParts(j.course);
     if (j.saveMode === "folder") await writeFile(parts, name, blob);
-    else downloadBlob(`${courseFilePrefix(j.course)}_${name}`, blob);
-    const path = j.saveMode === "folder" ? [...parts, name].join("/") : `${courseFilePrefix(j.course)}_${name}`;
+    else downloadBlob(downloadName(j.course, name), blob);
+    const path = j.saveMode === "folder" ? [...parts, name].join("/") : downloadName(j.course, name);
     setJob(j, {size: blob.size, sha256: hash, path,
       files: [{name, size: blob.size, path, blob: null, url: att.url}],
       summary: j.saveMode === "folder" ? "Saved in your folder" : "Downloaded"});
@@ -1271,6 +1439,8 @@ async function runRecords(j) {
     if (j.saveMode === "folder") await writeFile(parts, f.name, body);
     files.push({name: f.name, size, rows: f.json ? null : f.rows.length, path: [...parts, f.name].join("/"), body});
   }
+  // Keep the collected records so the ZIP can still be built after a reload.
+  if (hasStore) await store.set(`files:${j.id}`, files.map(f => f.body)).catch(() => {});
   setJob(j, {files, size: total, summary: res.summary, warning: warn.join("; "), path: parts.join("/")});
 }
 
@@ -1324,7 +1494,9 @@ $("#btnZip").onclick = async () => {
 $("#btnExport").onclick = async () => {
   const types = chosenTypes(), total = selected.size * types.length;
   if (!(await folderReady())) { toast("Choose a folder to save into, or switch to downloads."); return; }
-  if (total > 50 && !confirm(`Start ${total} exports? They run in this tab, ${PARALLEL} at a time. Keep the tab open until they finish.`)) return;
+  if (total > 50 && !confirm(`Start ${total} exports? They run in this tab, ${PARALLEL} at a time. Progress is saved, so you can resume after a reload.`)) return;
+  if (window.Notification && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  queuePaused = false;
   let queued = 0, skipped = 0;
   courses.filter(c => selected.has(c.id)).forEach(c => types.forEach(t => enqueue(c, t) ? queued++ : skipped++));
   toast(skipped ? `Started ${queued} exports. Skipped ${skipped} already done or running.` : `Started ${queued} exports.`);
@@ -1341,15 +1513,43 @@ $("#btnRetry").onclick = () => {
   failed.forEach(j => { setJob(j, {status: "queued", progress: 0, error: null}); queue.push(j); }); pump();
   toast(failed.length ? `Retrying ${failed.length} failed exports.` : "Nothing has failed.");
 };
+async function resumeExports() {
+  const waiting = jobs.filter(j => j.status === "paused");
+  if (!(await folderReady())) { toast("Choose a folder to save into, or switch to downloads."); return; }
+  queuePaused = false;
+  waiting.forEach(j => { j.status = "queued"; queue.push(j); });
+  pump(); renderJobs(); saveSoon();
+  toast(waiting.length ? `Resuming ${n(waiting.length)} export${waiting.length === 1 ? "" : "s"} where you left off.` : "Resumed.");
+}
+$("#btnPause").onclick = () => {
+  if (queuePaused || jobs.some(j => j.status === "paused")) { resumeExports(); return; }
+  queuePaused = true; renderJobs();
+  toast("Paused. Exports already running will finish; the rest wait until you resume.");
+};
+$("#resumeBar").addEventListener("click", e => {
+  const action = e.target.closest("[data-action]")?.dataset.action;
+  if (action === "resume") resumeExports(); else if (action === "view") showTab("queue");
+});
+$("#btnClear").onclick = () => {
+  const old = jobs.filter(j => ["done", "failed", "paused"].includes(j.status));
+  if (!old.length) { toast("Nothing to clear."); return; }
+  if (!confirm(`Forget ${n(old.length)} finished or interrupted export${old.length === 1 ? "" : "s"}? Files already saved stay where they are, but these courses will no longer be skipped and collected records will be removed from this browser.`)) return;
+  old.forEach(j => { jobs.splice(jobs.indexOf(j), 1); if (hasStore) store.del(`files:${j.id}`).catch(() => {}); });
+  openJobs.clear(); renderJobs(); render(); saveSoon();
+};
 
 // ---------------------------------------------------------------- queue view
 const RUNNING = ["requesting", "exporting", "downloading", "verifying", "collecting", "saving"];
 const statusGroup = j => RUNNING.includes(j.status) ? "running" : j.status;
+let queuePaused = false, wasActive = false;
+const fmtDur = ms => { const m = Math.round(ms / 60000); return m < 1 ? "under a minute" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 function renderJobs() {
   const focusedJobId = document.activeElement?.classList.contains("job-toggle") ? document.activeElement.closest(".jobrow")?.dataset.job : "";
   const focusedFilter = document.activeElement?.dataset.q;
   const cnt = g => jobs.filter(j => g === "all" || statusGroup(j) === g).length, active = cnt("running") + cnt("queued");
+  const runningNow = cnt("running"), held = cnt("paused") + (queuePaused ? cnt("queued") : 0);
   $$("input[name=savemode]").forEach(input => input.disabled = !!active || (input.value === "folder" && !window.showDirectoryPicker));
+  $$("input[name=layout]").forEach(input => input.disabled = !!active);
   $("#btnFolder").disabled = !!active;
   $("#saveLocked").classList.toggle("hidden", !active);
   const done = cnt("done"), failed = cnt("failed"), finished = done + failed, pct = jobs.length ? Math.round(100 * finished / jobs.length) : 0;
@@ -1363,20 +1563,36 @@ function renderJobs() {
   const issueCourses = courseResults.filter(group => group.some(j => j.status === "failed" || (j.status === "done" && j.warning))).length;
   const warningCount = jobs.filter(j => j.status === "done" && j.warning).length;
   const destinations = [...new Set(jobs.map(j => j.destination).filter(Boolean))];
-  const title = !jobs.length ? "Ready when you are" : active ? "Export in progress" : failed || warningCount ? "Export finished with items to review" : "Export complete";
-  const message = !jobs.length ? "Select courses and export items to get started." : active
+  const working = runningNow || (active && !queuePaused);
+  const title = !jobs.length ? "Ready when you are" : working ? "Export in progress" : held ? "Exports paused"
+    : failed || warningCount ? "Export finished with items to review" : "Export complete";
+  const message = !jobs.length ? "Select courses and export items to get started." : working
     ? (inProgress ? `${JOB_LABEL[inProgress.status] || "Working"}: ${inProgress.course.name}` : "Waiting for exports to start.")
+    : held ? `${n(held)} export${held === 1 ? " is" : "s are"} waiting. Click Resume to continue where you left off; finished exports are not repeated.`
     : courseResults.length ? `${n(completeCourses)} course${completeCourses === 1 ? "" : "s"} completed without issues${issueCourses ? ` · ${n(issueCourses)} need review` : ""}.`
     : `${n(done)} export${done === 1 ? "" : "s"} completed${failed ? ` · ${n(failed)} failed` : ""}.`;
+  const times = jobs.filter(j => j.status === "done" && j.startedAt && j.finishedAt).map(j => j.finishedAt - j.startedAt);
+  const etaMs = runningNow && times.length ? times.reduce((a, b) => a + b, 0) / times.length * active / PARALLEL : 0;
   $("#dashboard").innerHTML = `<div class="dashboard-top"><div><h2>${esc(title)}</h2><p>${esc(message)}</p></div><strong>${pct}%</strong></div>` +
     `<div class="bar" role="progressbar" aria-label="Exports processed" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` +
-    `<div class="dashboard-stats"><span><b>${n(finished)} / ${n(jobs.length)}</b>Processed</span><span><b>${n(done)}</b>Completed</span><span><b>${n(failed)}</b>Failed</span><span><b>${n(warningCount)}</b>With warnings</span><span><b>${n(active)}</b>Remaining</span></div>` +
+    `<div class="dashboard-stats"><span><b>${n(finished)} / ${n(jobs.length)}</b>Processed</span><span><b>${n(done)}</b>Completed</span><span><b>${n(failed)}</b>Failed</span><span><b>${n(warningCount)}</b>With warnings</span><span><b>${n(active + cnt("paused"))}</b>Remaining</span>` +
+    (etaMs ? `<span><b>~${esc(fmtDur(etaMs))}</b>Estimated time left</span>` : "") + `</div>` +
     (destinations.length ? `<p>${esc(destinations.join(" · "))}</p>` : "") +
     (!active && jobs.some(j => j.saveMode === "download" && j.files.some(f => f.body)) ? `<p>Use Download records (.zip) to save your collected records.</p>` : "") +
     (failed ? `<p class="note-bad">Review failed exports below or use Retry failed.</p>` : "");
   $("#btnRetry").disabled = !failed;
-  $("#badgeQueue").textContent = active ? `${active} running` : n(jobs.length);
-  $("#qfilters").innerHTML = [["all", "All"], ["running", "In progress"], ["queued", "Waiting"], ["done", "Done"], ["failed", "Failed"]]
+  $("#btnPause").textContent = held ? "Resume" : "Pause";
+  $("#btnPause").disabled = !held && !active;
+  $("#resumeBar").classList.toggle("hidden", !held || !!runningNow);
+  $("#resumeBar").innerHTML = held ? `<span><b>${n(held)}</b> export${held === 1 ? " is" : "s are"} paused` +
+    (done ? ` · <b>${n(done)}</b> already finished and won't be repeated` : "") + `.</span>` +
+    `<button class="btn sm primary" type="button" data-action="resume">Resume exports</button><button class="btn sm" type="button" data-action="view">View exports</button>` : "";
+  $("#badgeQueue").textContent = runningNow ? `${active} running` : held ? `${held} paused` : n(jobs.length);
+  document.title = working ? `(${pct}%) Exporting · Canvas Course Transfer` : "Canvas Course Transfer";
+  if (wasActive && !active && !held && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden)
+    new Notification("Canvas export finished", {body: `${n(done)} completed${failed ? `, ${n(failed)} failed` : ""}.`});
+  wasActive = !!active;
+  $("#qfilters").innerHTML = [["all", "All"], ["running", "In progress"], ["queued", "Waiting"], ...(cnt("paused") ? [["paused", "Paused"]] : []), ["done", "Done"], ["failed", "Failed"]]
     .map(([k, l]) => `<button class="qchip" data-q="${k}" aria-pressed="${qStatus === k}">${l} <b class="${k === "failed" && cnt(k) ? "note-bad" : ""}">${n(cnt(k))}</b></button>`).join("") +
     `<span class="sub" style="margin-left:6px">${fmtBytes(jobs.reduce((a, j) => a + (j.size || 0), 0)) || "0 B"} exported</span>`;
   const types = [...new Set(jobs.map(j => j.type))];
@@ -1465,7 +1681,7 @@ async function openPeople(cid) {
     `</div><span style="flex:1"></span><button class="btn sm primary" id="pdl">Download people.csv</button>`;
   $("#pq").oninput = e => { qq = e.target.value.trim().toLowerCase(); draw(); };
   $$("#drawerTools .qchip").forEach(b => b.onclick = () => { role = b.dataset.r; draw(); });
-  $("#pdl").onclick = () => downloadBlob(`${safe(c.course_code || cid)}_people.csv`, new Blob([csvObjects(PEOPLE_FIELDS, people)], {type: "text/csv"}));
+  $("#pdl").onclick = () => downloadBlob(downloadName({...c, id: cid}, "people.csv"), new Blob([csvObjects(PEOPLE_FIELDS, people)], {type: "text/csv"}));
   draw();
 }
 function openPreview(title, f) {
