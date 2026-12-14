@@ -63,6 +63,17 @@ const response = () => ({body: {getReader() { return {
   assert.equal(state.fallback, true);
   assert.match(downloadJob.warning, /check Downloads/);
 
+  runCtx.cv = async request => request.url
+    ? {data: {message: 'The course export could not access a file.'}}
+    : {data: {id: 99, workflow_state: 'failed', progress_url: 'https://canvas.example/api/v1/progress/5'}};
+  const failedJob = {course: {id: 44}, type: 'common_cartridge', saveMode: 'folder'};
+  await assert.rejects(runCtx.runContent(failedJob), /export ID 99.*could not access a file/);
+  assert.equal(failedJob.exportId, null);
+  assert.equal(failedJob.lastFailedExportId, 99);
+
+  runCtx.cv = async request => request.url ? {data: {}} : {data: {id: 100, workflow_state: 'failed', progress_url: 'https://canvas.example/api/v1/progress/6'}};
+  await assert.rejects(runCtx.runContent({course: {id: 45}, type: 'common_cartridge'}), /Canvas did not provide a reason/);
+
   const queueCtx = vm.createContext({
     saveMode: 'folder', rootDir: {name: 'Archive'}, CONTENT: {common_cartridge: 'course.imscc'},
     setJob: (j, fields) => Object.assign(j, fields),

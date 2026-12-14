@@ -28,6 +28,8 @@ run(`jobs = [
 assert.match($('#dashboard').innerHTML, /Export in progress/);
 assert.match($('#dashboard').innerHTML, /67%/);
 assert.match($('#dashboard').innerHTML, /Canvas is packaging: Course Two/);
+assert.match($('#dashboard').innerHTML, /Recent failures/);
+assert.match($('#dashboard').innerHTML, /Course Three<\/b>: Denied/);
 assert.equal($('#btnRetry').disabled, false);
 assert.ok(radios.every(r => r.disabled));
 assert.equal($('#btnFolder').disabled, true);

@@ -1389,7 +1389,7 @@ async function runJob(j) {
   j.saveMode = saveMode;
   j.destination = j.saveMode === "folder" && rootDir ? `Folder: ${rootDir.name}` : "Downloads / records ZIP";
   try {
-    setJob(j, {status: "requesting", progress: 0, error: null, warning: "", files: [], startedAt: Date.now(), finishedAt: null});
+    setJob(j, {status: "requesting", progress: 0, error: null, failedStage: null, warning: "", files: [], startedAt: Date.now(), finishedAt: null});
     if (CONTENT[j.type]) await runContent(j); else await runRecords(j);
     setJob(j, {status: "done", progress: 100, finishedAt: Date.now()});
   } catch (e) {
@@ -1398,7 +1398,7 @@ async function runJob(j) {
       setJob(j, {status: "paused", error: "Canvas connection expired or was rejected. Reconnect, then resume exports.", finishedAt: null});
       return;
     }
-    setJob(j, {status: "failed", error: String(e.message || e).slice(0, 500), finishedAt: Date.now()});
+    setJob(j, {status: "failed", failedStage: j.status, error: String(e.message || e).slice(0, 500), finishedAt: Date.now()});
   }
   addManifest(j); markExported(j.course); updatePlan();
 }
@@ -1418,7 +1418,14 @@ async function runContent(j) {
   setJob(j, {status: "exporting"});
   const start = Date.now();
   while (exp.workflow_state !== "exported") {
-    if (exp.workflow_state === "failed") { j.exportId = null; throw new Error("Canvas reported the export as failed"); }
+    if (exp.workflow_state === "failed") {
+      let detail = "";
+      if (exp.progress_url) {
+        try { const progress = (await cv({url: exp.progress_url})).data; if (typeof progress.message === "string") detail = progress.message.trim(); } catch (e) {}
+      }
+      j.lastFailedExportId = exp.id; j.exportId = null;
+      throw new Error(`Canvas reported the export as failed (export ID ${exp.id}). ${detail || "Canvas did not provide a reason; check this course's export in Canvas."}`);
+    }
     if (Date.now() - start > EXPORT_TIMEOUT_MS) throw new Error("Canvas is still packaging after 24 hours. Retry to check the same export again.");
     await sleep(POLL_MS);
     exp = (await cv({path: `/courses/${cid}/content_exports/${exp.id}`})).data;
@@ -1614,6 +1621,7 @@ function renderJobs() {
   const completeCourses = courseResults.filter(group => group.every(j => j.status === "done" && !j.warning)).length;
   const issueCourses = courseResults.filter(group => group.some(j => j.status === "failed" || (j.status === "done" && j.warning))).length;
   const warningCount = jobs.filter(j => j.status === "done" && j.warning).length;
+  const recentFailures = jobs.filter(j => j.status === "failed").slice(-3).reverse();
   const destinations = [...new Set(jobs.map(j => j.destination).filter(Boolean))];
   const working = runningNow || (active && !queuePaused);
   const title = !jobs.length ? "Ready when you are" : working ? "Export in progress" : held ? "Exports paused"
@@ -1631,7 +1639,9 @@ function renderJobs() {
     (etaMs ? `<span><b>~${esc(fmtDur(etaMs))}</b>Estimated time left</span>` : "") + `</div>` +
     (destinations.length ? `<p>${esc(destinations.join(" · "))}</p>` : "") +
     (!active && jobs.some(j => j.saveMode === "download" && j.files.some(f => f.body)) ? `<p>Use Download records (.zip) to save your collected records.</p>` : "") +
-    (failed ? `<p class="note-bad">Review failed exports below or use Retry failed.</p>` : "");
+    (failed ? `<div class="error" role="alert"><b>Recent failures</b>${recentFailures.map(j =>
+      `<p><b>${esc(j.course.name || `Course ${j.course.id}`)}</b>${j.failedStage ? ` · ${esc(JOB_LABEL[j.failedStage] || j.failedStage)}` : ""}: ${esc(j.error || "No reason was saved for this export.")}</p>`).join("")}` +
+      `<p>Use the Failed filter or Download manifest to review all failures.</p></div>` : "");
   $("#btnRetry").disabled = !failed;
   $("#btnPause").textContent = held ? "Resume" : "Pause";
   $("#btnPause").disabled = !held && !active;
