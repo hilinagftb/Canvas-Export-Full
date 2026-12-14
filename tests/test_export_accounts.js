@@ -65,6 +65,12 @@ evaluate(`exportAccounts = [
   assert.equal(evaluate('selected.size'), 2);
   assert.deepEqual(JSON.parse(evaluate('JSON.stringify(courseParts(courses.find(c => c.id === 13)))')).slice(0, 2),
     ['1_University', '3_Arts']);
+  evaluate(`exportAccounts.push({id:'1234567890123456', path:[{id:'1234567890123456', name:'界'.repeat(200)}]})`);
+  const longParts = JSON.parse(evaluate(`JSON.stringify(courseParts({id:42, name:'界'.repeat(200), account_id:'1234567890123456', term:'界'.repeat(200)}))`));
+  assert.ok(longParts.every(part => Buffer.byteLength(part, 'utf8') <= 240));
+  assert.ok(longParts[0].startsWith('1234567890123456_'));
+  assert.ok(longParts[2].startsWith('42_'));
+  assert.equal(evaluate("fsName('CON.txt')"), '_CON.txt');
 
   failPath = '/accounts/3/courses';
   await evaluate('loadCourses()');

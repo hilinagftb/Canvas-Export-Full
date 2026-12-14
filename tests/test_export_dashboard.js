@@ -42,4 +42,8 @@ assert.match($('#dashboard').innerHTML, /Export complete/);
 assert.match($('#dashboard').innerHTML, /3 courses completed without issues/);
 assert.equal($('#btnRetry').disabled, true);
 assert.ok(radios.every(r => !r.disabled));
+run("jobs[1].status = 'queued'; queuePaused = true; renderJobs()");
+assert.ok(radios.every(r => !r.disabled));
+assert.equal($('#btnFolder').disabled, false);
+assert.match($('#dashboard').innerHTML, /Exports paused/);
 console.log('Export dashboard checks passed');

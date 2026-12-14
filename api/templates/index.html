@@ -575,7 +575,11 @@ const safe = (s, max = 60) => (String(s || "").replace(/[^A-Za-z0-9._-]+/g, "_")
 const utf8Len = s => { let b = 0; for (const ch of String(s)) { const c = ch.codePointAt(0); b += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return b; };
 const fitBytes = (s, max = 240) => { if (utf8Len(s) <= max) return s; let out = "", b = 0;
   for (const ch of s) { const l = utf8Len(ch); if (b + l > max) break; out += ch; b += l; } return out.trimEnd(); };
-const fsName = s => fitBytes(String(s || "").replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, "_").replace(/[. ]+$/g, "").trim()) || "untitled";
+const fsName = s => {
+  let name = fitBytes(String(s || "").replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, "_").replace(/[. ]+$/g, "").trim()) || "untitled";
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = `_${name}`;
+  return fitBytes(name);
+};
 // Keep the whole course title, including non-Latin characters, in export names.
 const courseTitle = c => fsName(c.name || c.course_code || "untitled");
 const courseFilePrefix = c => fitBytes(`${c.id}_${courseTitle(c)}`);
@@ -592,7 +596,7 @@ const JOB_LABEL = {queued: "Waiting", requesting: "Starting", exporting: "Canvas
 const PRESETS = {archive: ["common_cartridge", "zip", "people", "grades", "discussions", "quiz_results"],
   move: ["common_cartridge"], records: ["people", "grades", "discussions", "quiz_results"]};
 const CONTENT = {common_cartridge: "course.imscc", zip: "files.zip", qti: "quizzes_qti.zip"};
-const PARALLEL = 3, POLL_MS = 4000, EXPORT_TIMEOUT_MS = 3 * 3600 * 1000;
+const PARALLEL = 3, POLL_MS = 4000, EXPORT_TIMEOUT_MS = 24 * 3600 * 1000;
 
 let courses = [], selected = new Set(), sortKey = "name", sortDir = 1, accountId = "", courseLoadRequest = 0;
 let exportAccounts = [], selectedAccounts = new Set(), accountExpanded = new Set();
@@ -964,9 +968,35 @@ async function folderReady() {
   try { return (await rootDir.requestPermission({mode: "readwrite"})) === "granted"; } catch (e) { return false; }
 }
 async function writeFile(parts, name, data) {
+  let w;
+  try {
+    w = await openExportFile(parts, name);
+    await w.write(data); await w.close();
+  } catch (e) { if (w) await w.abort().catch(() => {}); throw saveError(e); }
+}
+async function openExportFile(parts, name) {
   let d = rootDir; for (const p of parts) d = await d.getDirectoryHandle(p, {create: true});
-  const w = await (await d.getFileHandle(name, {create: true})).createWritable();
-  await w.write(data); await w.close();
+  return (await d.getFileHandle(name, {create: true})).createWritable();
+}
+function saveError(e) {
+  return new Error(`Could not save the file (${e.message || e}). Check folder permission and free space. If the path is too long, choose a folder closer to the drive root or use a shorter folder layout.`);
+}
+// Stream large packages to disk instead of keeping the entire file in memory.
+async function streamExport(response, parts, name, expectedSize) {
+  const reader = response.body.getReader(); let w, size = 0, head = [];
+  try {
+    w = await openExportFile(parts, name);
+    while (true) {
+      const {done, value} = await reader.read(); if (done) break;
+      if (!value || !value.length) continue;
+      if (head.length < 2) head.push(...value.subarray(0, 2 - head.length));
+      if (head.length === 2 && (head[0] !== 0x50 || head[1] !== 0x4b)) throw new Error("The downloaded file is not a valid zip");
+      size += value.length; await w.write(value);
+    }
+    if (head.length < 2) throw new Error("The downloaded file is empty or incomplete");
+    if (expectedSize && size !== Number(expectedSize)) throw new Error(`The download is incomplete (received ${size} of ${expectedSize} bytes)`);
+    await w.close(); return size;
+  } catch (e) { if (w) await w.abort().catch(() => {}); await reader.cancel().catch(() => {}); throw saveError(e); }
 }
 function downloadBlob(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -1221,7 +1251,7 @@ async function buildPeople(cid, warn, prog = () => {}) {
   const emails = {};
   try { (await paginate(`/courses/${cid}/users`, [["include[]", "email"], ...["active", "invited", "completed", "inactive"].map(s => ["enrollment_state[]", s])]))
       .forEach(u => emails[u.id] = u.email || ""); }
-  catch (e) { warn.push(`emails not available (${e.status || "error"})`); }
+  catch (e) { if (e.status === 401) throw e; warn.push(`emails not available (${e.status || "error"})`); }
   prog(50);
   const sections = await paginate(`/courses/${cid}/sections`, [["include[]", "total_students"]]);
   const sec = Object.fromEntries(sections.map(s => [s.id, s.name || ""]));
@@ -1240,7 +1270,7 @@ const EXPORTERS = {
     try { for (const g of await paginate(`/courses/${cid}/groups`))
         for (const u of await paginate(`/groups/${g.id}/users`))
           groups.push({group_id: g.id, group_name: g.name || "", group_category_id: g.group_category_id || "", user_id: u.id, user_name: u.name || ""}); }
-    catch (e) { warn.push(`groups not available (${e.status || "error"})`); }
+    catch (e) { if (e.status === 401) throw e; warn.push(`groups not available (${e.status || "error"})`); }
     if (!rows.length) warn.push("Canvas returned no enrollments for this course");
     return {summary: `${n(rows.length)} people, ${sections.length} sections, ${groups.length} group memberships`, files: [
       {name: "people.csv", fields: PEOPLE_FIELDS, rows},
@@ -1290,7 +1320,7 @@ const EXPORTERS = {
       const [kind, t] = all[i]; prog(Math.round(100 * i / Math.max(1, all.length)));
       tRows.push({topic_id: t.id, type: kind, title: t.title || "", author: (t.author || {}).display_name || "", posted_at: t.posted_at || t.created_at || "",
         replies: t.discussion_subentry_count ?? "", message: text(t.message)});
-      let view; try { view = (await cv({path: `/courses/${cid}/discussion_topics/${t.id}/view`})).data; } catch (e) { failed++; continue; }
+      let view; try { view = (await cv({path: `/courses/${cid}/discussion_topics/${t.id}/view`})).data; } catch (e) { if (e.status === 401) throw e; failed++; continue; }
       raw[t.id] = {topic: t, view};
       const people = Object.fromEntries((view.participants || []).map(p => [p.id, p.display_name || ""]));
       const walk = (list, parent) => (list || []).forEach(e => {
@@ -1310,7 +1340,7 @@ const EXPORTERS = {
     const rows = []; let failed = 0;
     for (let i = 0; i < quizzes.length; i++) {
       const qz = quizzes[i]; prog(Math.round(100 * i / Math.max(1, quizzes.length)));
-      let subs; try { subs = await paginate(`/courses/${cid}/quizzes/${qz.id}/submissions`, [], "quiz_submissions"); } catch (e) { failed++; continue; }
+      let subs; try { subs = await paginate(`/courses/${cid}/quizzes/${qz.id}/submissions`, [], "quiz_submissions"); } catch (e) { if (e.status === 401) throw e; failed++; continue; }
       subs.forEach(s => { const st = students[s.user_id] || {};
         rows.push({quiz_id: qz.id, quiz: qz.title || "", user_id: s.user_id, student: st.name || "", sis_user_id: st.sis_user_id || "", attempt: s.attempt ?? "",
           score: s.score ?? "", kept_score: s.kept_score ?? "", points_possible: qz.points_possible ?? "", started_at: s.started_at || "",
@@ -1336,7 +1366,7 @@ const setJob = (j, o) => { Object.assign(j, o); renderSoon(); };
 const LAYOUTS = {hierarchy: "Account / Subaccount / Term / Course", term: "Term / Course", flat: "Course folders only"};
 const courseParts = c => c.parts || [
   ...(folderLayout !== "hierarchy" ? [] : (exportAccounts.find(a => a.id === c.account_id)?.path || (c.account_id ? [{id: c.account_id, name: `Account ${c.account_id}`}] : []))
-    .map(a => `${a.id}_${courseTitle(a)}`)),
+    .map(a => fitBytes(`${a.id}_${courseTitle(a)}`))),
   ...(folderLayout === "flat" ? [] : [fsName(c.term || "no_term")]), courseFilePrefix(c)];
 let folderLayout = "hierarchy";
 
@@ -1362,7 +1392,14 @@ async function runJob(j) {
     setJob(j, {status: "requesting", progress: 0, error: null, warning: "", files: [], startedAt: Date.now(), finishedAt: null});
     if (CONTENT[j.type]) await runContent(j); else await runRecords(j);
     setJob(j, {status: "done", progress: 100, finishedAt: Date.now()});
-  } catch (e) { setJob(j, {status: "failed", error: String(e.message || e).slice(0, 300), finishedAt: Date.now()}); }
+  } catch (e) {
+    if (e.status === 401) {
+      queuePaused = true;
+      setJob(j, {status: "paused", error: "Canvas connection expired or was rejected. Reconnect, then resume exports.", finishedAt: null});
+      return;
+    }
+    setJob(j, {status: "failed", error: String(e.message || e).slice(0, 500), finishedAt: Date.now()});
+  }
   addManifest(j); markExported(j.course); updatePlan();
 }
 async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
@@ -1371,7 +1408,7 @@ async function runContent(j) {
   const cid = j.course.id, name = CONTENT[j.type];
   let exp = null;
   if (j.exportId) {  // resume the Canvas export started before the page was reloaded
-    try { exp = (await cv({path: `/courses/${cid}/content_exports/${j.exportId}`})).data; } catch (e) {}
+    try { exp = (await cv({path: `/courses/${cid}/content_exports/${j.exportId}`})).data; } catch (e) { if (e.status !== 404) throw e; }
     if (exp && exp.workflow_state === "failed") exp = null;
   }
   if (!exp) {
@@ -1382,7 +1419,7 @@ async function runContent(j) {
   const start = Date.now();
   while (exp.workflow_state !== "exported") {
     if (exp.workflow_state === "failed") { j.exportId = null; throw new Error("Canvas reported the export as failed"); }
-    if (Date.now() - start > EXPORT_TIMEOUT_MS) throw new Error("Canvas took too long to package this course");
+    if (Date.now() - start > EXPORT_TIMEOUT_MS) throw new Error("Canvas is still packaging after 24 hours. Retry to check the same export again.");
     await sleep(POLL_MS);
     exp = (await cv({path: `/courses/${cid}/content_exports/${exp.id}`})).data;
     if (exp.progress_url) { try { setJob(j, {progress: (await cv({url: exp.progress_url})).data.completion || j.progress}); } catch (e) {} }
@@ -1401,8 +1438,19 @@ async function runContent(j) {
   }
   // 2) larger files: straight from Canvas storage, if it allows this site to read it
   if (!blob) {
-    try { const r = await fetch(att.url, {mode: "cors", credentials: "omit"});
-      if (r.ok && !(r.headers.get("Content-Type") || "").includes("text/html")) blob = await r.blob(); } catch (e) {}
+    let r = null;
+    try { r = await fetch(att.url, {mode: "cors", credentials: "omit"}); } catch (e) {}
+    if (r && r.ok && !(r.headers.get("Content-Type") || "").includes("text/html")) {
+      if (j.saveMode === "folder" && r.body && typeof r.body.getReader === "function") {
+        const parts = courseParts(j.course), size = await streamExport(r, parts, name, att.size);
+        const path = [...parts, name].join("/");
+        setJob(j, {size, path, files: [{name, size, path, url: att.url}], summary: "Saved in your folder"});
+        return;
+      }
+      // Avoid buffering large files when the browser cannot stream to the chosen destination.
+      if (att.size && att.size < 64e6) blob = await r.blob();
+      else if (r.body) await r.body.cancel().catch(() => {});
+    }
   }
   if (blob) {
     setJob(j, {status: "verifying"});
@@ -1422,7 +1470,8 @@ async function runContent(j) {
     // 3) fall back to the browser's own download (lands in the Downloads folder)
     browserDownload(att.url);
     setJob(j, {size: att.size || 0, path: att.display_name || name, files: [{name: att.display_name || name, size: att.size || 0, url: att.url}],
-      summary: "Sent to your Downloads folder", warning: j.saveMode === "folder" ? "Your Canvas file storage doesn't allow saving into the chosen folder, so the browser downloaded it instead." : ""});
+      summary: "Download requested", warning: "The browser handles this download separately; check Downloads to confirm it finished." +
+        (j.saveMode === "folder" ? " The file could not be saved directly into your chosen folder." : "")});
   }
 }
 
@@ -1508,10 +1557,12 @@ $("#btnAcctUsers").onclick = async () => {
   toast(enqueue(course, "account_users") ? "Started exporting all account users." : "All account users is already exported or running.");
   showTab("queue"); renderJobs();
 };
-$("#btnRetry").onclick = () => {
+$("#btnRetry").onclick = async () => {
   const failed = jobs.filter(j => j.status === "failed");
+  if (!failed.length) { toast("Nothing has failed."); return; }
+  if (!(await folderReady())) { toast("Choose a folder to save into, or switch to downloads."); return; }
   failed.forEach(j => { setJob(j, {status: "queued", progress: 0, error: null}); queue.push(j); }); pump();
-  toast(failed.length ? `Retrying ${failed.length} failed exports.` : "Nothing has failed.");
+  toast(queuePaused ? `Added ${failed.length} failed exports to the paused queue.` : `Retrying ${failed.length} failed exports.`);
 };
 async function resumeExports() {
   const waiting = jobs.filter(j => j.status === "paused");
@@ -1548,10 +1599,11 @@ function renderJobs() {
   const focusedFilter = document.activeElement?.dataset.q;
   const cnt = g => jobs.filter(j => g === "all" || statusGroup(j) === g).length, active = cnt("running") + cnt("queued");
   const runningNow = cnt("running"), held = cnt("paused") + (queuePaused ? cnt("queued") : 0);
-  $$("input[name=savemode]").forEach(input => input.disabled = !!active || (input.value === "folder" && !window.showDirectoryPicker));
-  $$("input[name=layout]").forEach(input => input.disabled = !!active);
-  $("#btnFolder").disabled = !!active;
-  $("#saveLocked").classList.toggle("hidden", !active);
+  const savingLocked = !!runningNow || (!!active && !queuePaused);
+  $$("input[name=savemode]").forEach(input => input.disabled = savingLocked || (input.value === "folder" && !window.showDirectoryPicker));
+  $$("input[name=layout]").forEach(input => input.disabled = savingLocked);
+  $("#btnFolder").disabled = savingLocked;
+  $("#saveLocked").classList.toggle("hidden", !savingLocked);
   const done = cnt("done"), failed = cnt("failed"), finished = done + failed, pct = jobs.length ? Math.round(100 * finished / jobs.length) : 0;
   const inProgress = jobs.find(j => statusGroup(j) === "running");
   const courseGroups = new Map();

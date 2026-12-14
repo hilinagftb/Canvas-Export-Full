@@ -151,13 +151,23 @@ permissions and the account users API.
 ### Large course packages
 
 Vercel can only pass files up to about 4 MB through itself. For larger packages, the browser:
-1. first tries to fetch the file straight from your Canvas file storage
-2. if the storage doesn't allow that, lets the browser download it normally into your
-   **Downloads** folder (the Exports tab says so)
+1. tries to fetch the file straight from your Canvas file storage and stream it to the
+   chosen folder without keeping the whole package in memory
+2. if that isn't available, asks the browser to download it to **Downloads**. Check
+   the browser's download list to confirm it finished; the app cannot verify that download.
 
 If you want large packages saved into your chosen folder too, ask whoever runs your Canvas
 file storage (usually an S3 bucket) to allow `GET` requests from your Vercel site address
 (a CORS rule).
+
+There is no fixed package-size limit in the export queue, but Canvas, your browser,
+filesystem, available disk space, and network can impose limits. Canvas packaging is
+checked for up to 24 hours per attempt; retrying checks the existing export again.
+Folder names are shortened when needed, but the complete path can still exceed your
+computer's limit. If saving fails, choose a folder close to the drive root or use a
+shorter folder layout. The result message also asks you to check permissions and disk space.
+If the Canvas connection expires, the queue pauses. Reconnect and resume the exports;
+completed jobs remain in this browser's history.
 
 ---
 
