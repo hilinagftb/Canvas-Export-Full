@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const {webcrypto} = require('node:crypto');
+const {TextEncoder} = require('node:util');
 const html = fs.readFileSync('api/templates/index.html', 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const extract = (start, end) => script.slice(script.indexOf(start), script.indexOf(end));
@@ -16,8 +18,8 @@ const rootDir = {
   async getDirectoryHandle() { return this; },
   async getFileHandle() { return {async createWritable() { return writable; }}; }
 };
-const ctx = vm.createContext({rootDir, console});
-vm.runInContext(extract('async function openExportFile(', 'function downloadBlob('), ctx);
+const ctx = vm.createContext({rootDir, console, crypto: webcrypto, TextEncoder, Uint8Array});
+vm.runInContext(extract('const utf8Len = ', 'const fsName = ') + extract('async function writeFile(', 'function downloadBlob('), ctx);
 const reset = values => { chunks = values.map(v => Uint8Array.from(v)); writes = []; closed = aborted = cancelled = false; };
 const response = () => ({body: {getReader() { return {
   async read() { return chunks.length ? {done: false, value: chunks.shift()} : {done: true}; },
@@ -26,7 +28,9 @@ const response = () => ({body: {getReader() { return {
 
 (async () => {
   reset([[0x50], [0x4b, 3, 4], [5, 6]]);
-  assert.equal(await ctx.streamExport(response(), ['account', 'course'], 'course.imscc', 6), 6);
+  const normal = await ctx.streamExport(response(), ['account', 'course'], 'course.imscc', 6);
+  assert.equal(normal.size, 6);
+  assert.equal(normal.shortened, false);
   assert.equal(writes.length, 3);
   assert.equal(closed, true);
   assert.equal(aborted, false);
@@ -41,12 +45,44 @@ const response = () => ({body: {getReader() { return {
   await assert.rejects(ctx.streamExport(response(), [], 'course.imscc', 0), /not a valid zip/);
   assert.equal(aborted, true);
 
+  let attempts = 0;
+  const longName = '123456789_' + '界'.repeat(60);
+  const directory = prefix => ({
+    async getDirectoryHandle(part) {
+      attempts++;
+      const path = prefix + '/' + part;
+      if (Buffer.byteLength(path) > 100) throw new Error('File name too long');
+      return directory(path);
+    },
+    async getFileHandle() { return {async createWritable() { return writable; }}; }
+  });
+  ctx.rootDir = directory('');
+  reset([[0x50, 0x4b, 3, 4]]);
+  const shortened = await ctx.streamExport(response(), [longName, 'Term', longName], 'course.imscc', 4);
+  assert.equal(shortened.shortened, true);
+  assert.ok(shortened.parts.every(part => Buffer.byteLength(part) <= 28));
+  assert.equal(shortened.parts[0], shortened.parts[2]);
+  assert.equal(shortened.parts[1], 'Term');
+  assert.equal(shortened.size, 4);
+  assert.ok(attempts > 1);
+  assert.equal(closed, true);
+  const saved = await ctx.writeFile([longName], 'people.csv', 'data');
+  assert.equal(saved.shortened, true);
+  assert.equal(saved.parts[0], shortened.parts[0]);
+  const other = await ctx.writeFile([longName + 'different'], 'people.csv', 'data');
+  assert.notEqual(other.parts[0], saved.parts[0]);
+
+  attempts = 0;
+  ctx.rootDir = {async getDirectoryHandle() { attempts++; const e = new Error('Permission denied'); e.name = 'NotAllowedError'; throw e; }};
+  await assert.rejects(ctx.writeFile([longName], 'people.csv', 'data'), /Permission denied/);
+  assert.equal(attempts, 1);
+
   const state = {streamed: false, fallback: false};
   const runCtx = vm.createContext({
     CONTENT: {common_cartridge: 'course.imscc'}, setJob: (j, fields) => Object.assign(j, fields),
     cv: async () => ({data: {id: 8, workflow_state: 'exported', attachment: {url: 'https://files.example/large', size: 5_000_000_000}}}),
     fetch: async () => ({ok: true, headers: {get: () => 'application/zip'}, body: {getReader() {}}}),
-    streamExport: async (_response, parts, name, expected) => { state.streamed = true; assert.equal(expected, 5_000_000_000); return expected; },
+    streamExport: async (_response, parts, name, expected) => { state.streamed = true; assert.equal(expected, 5_000_000_000); return {size: expected, parts, shortened: false}; },
     courseParts: () => ['account', 'course'], browserDownload: () => { state.fallback = true; },
     Date, Uint8Array
   });

@@ -163,9 +163,11 @@ file storage (usually an S3 bucket) to allow `GET` requests from your Vercel sit
 There is no fixed package-size limit in the export queue, but Canvas, your browser,
 filesystem, available disk space, and network can impose limits. Canvas packaging is
 checked for up to 24 hours per attempt; retrying checks the existing export again.
-Folder names are shortened when needed, but the complete path can still exceed your
-computer's limit. If saving fails, choose a folder close to the drive root or use a
-shorter folder layout. The result message also asks you to check permissions and disk space.
+Folder names are shortened when needed. If creating the original folder path fails,
+the exporter also tries shorter folder names with distinguishing suffixes, keeping the account
+hierarchy. The Exports tab and manifest show the actual saved path. The complete path
+can still exceed your computer's limit; if saving fails, choose a folder close to the
+drive root or use a shorter folder layout. Also check permissions and disk space.
 If the Canvas connection expires, the queue pauses. Reconnect and resume the exports;
 completed jobs remain in this browser's history.
 

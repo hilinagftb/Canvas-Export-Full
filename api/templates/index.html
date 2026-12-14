@@ -969,24 +969,41 @@ async function folderReady() {
   try { return (await rootDir.requestPermission({mode: "readwrite"})) === "granted"; } catch (e) { return false; }
 }
 async function writeFile(parts, name, data) {
-  let w;
+  let w, destination;
   try {
-    w = await openExportFile(parts, name);
+    destination = await openExportFile(parts, name); w = destination.w;
     await w.write(data); await w.close();
+    return {parts: destination.parts, shortened: destination.shortened};
   } catch (e) { if (w) await w.abort().catch(() => {}); throw saveError(e); }
 }
 async function openExportFile(parts, name) {
-  let d = rootDir; for (const p of parts) d = await d.getDirectoryHandle(p, {create: true});
-  return (await d.getFileHandle(name, {create: true})).createWritable();
+  const open = async path => {
+    let d = rootDir; for (const p of path) d = await d.getDirectoryHandle(p, {create: true});
+    return (await d.getFileHandle(name, {create: true})).createWritable();
+  };
+  try { return {w: await open(parts), parts, shortened: false}; }
+  catch (original) {
+    // Permission and storage errors cannot be fixed by changing the path.
+    if (["NotAllowedError", "SecurityError", "QuotaExceededError", "AbortError"].includes(original.name)) throw original;
+    const shorter = await Promise.all(parts.map(async part => {
+      if (utf8Len(part) <= 28) return part;
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(part));
+      const suffix = [...new Uint8Array(digest).slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
+      return `${fitBytes(part, 11) || "_"}~${suffix}`;
+    }));
+    if (shorter.every((part, i) => part === parts[i])) throw original;
+    try { return {w: await open(shorter), parts: shorter, shortened: true}; }
+    catch (retry) { throw new Error(`${original.message || original}; shorter path also failed: ${retry.message || retry}`); }
+  }
 }
 function saveError(e) {
   return new Error(`Could not save the file (${e.message || e}). Check folder permission and free space. If the path is too long, choose a folder closer to the drive root or use a shorter folder layout.`);
 }
 // Stream large packages to disk instead of keeping the entire file in memory.
 async function streamExport(response, parts, name, expectedSize) {
-  const reader = response.body.getReader(); let w, size = 0, head = [];
+  const reader = response.body.getReader(); let w, destination, size = 0, head = [];
   try {
-    w = await openExportFile(parts, name);
+    destination = await openExportFile(parts, name); w = destination.w;
     while (true) {
       const {done, value} = await reader.read(); if (done) break;
       if (!value || !value.length) continue;
@@ -996,7 +1013,7 @@ async function streamExport(response, parts, name, expectedSize) {
     }
     if (head.length < 2) throw new Error("The downloaded file is empty or incomplete");
     if (expectedSize && size !== Number(expectedSize)) throw new Error(`The download is incomplete (received ${size} of ${expectedSize} bytes)`);
-    await w.close(); return size;
+    await w.close(); return {size, parts: destination.parts, shortened: destination.shortened};
   } catch (e) { if (w) await w.abort().catch(() => {}); await reader.cancel().catch(() => {}); throw saveError(e); }
 }
 function downloadBlob(name, blob) {
@@ -1450,9 +1467,10 @@ async function runContent(j) {
     try { r = await fetch(att.url, {mode: "cors", credentials: "omit"}); } catch (e) {}
     if (r && r.ok && !(r.headers.get("Content-Type") || "").includes("text/html")) {
       if (j.saveMode === "folder" && r.body && typeof r.body.getReader === "function") {
-        const parts = courseParts(j.course), size = await streamExport(r, parts, name, att.size);
-        const path = [...parts, name].join("/");
-        setJob(j, {size, path, files: [{name, size, path, url: att.url}], summary: "Saved in your folder"});
+        const result = await streamExport(r, courseParts(j.course), name, att.size);
+        const {size} = result, path = [...result.parts, name].join("/");
+        setJob(j, {size, path, files: [{name, size, path, url: att.url}], summary: "Saved in your folder",
+          warning: result.shortened ? "Some folder names were shortened to save this file. See the file path for its location." : ""});
         return;
       }
       // Avoid buffering large files when the browser cannot stream to the chosen destination.
@@ -1468,12 +1486,14 @@ async function runContent(j) {
     const hash = blob.size < 300e6 ? await sha256(await blob.arrayBuffer()) : "";
     setJob(j, {status: "saving"});
     const parts = courseParts(j.course);
-    if (j.saveMode === "folder") await writeFile(parts, name, blob);
+    let saved = {parts, shortened: false};
+    if (j.saveMode === "folder") saved = await writeFile(parts, name, blob);
     else downloadBlob(downloadName(j.course, name), blob);
-    const path = j.saveMode === "folder" ? [...parts, name].join("/") : downloadName(j.course, name);
+    const path = j.saveMode === "folder" ? [...saved.parts, name].join("/") : downloadName(j.course, name);
     setJob(j, {size: blob.size, sha256: hash, path,
       files: [{name, size: blob.size, path, blob: null, url: att.url}],
-      summary: j.saveMode === "folder" ? "Saved in your folder" : "Downloaded"});
+      summary: j.saveMode === "folder" ? "Saved in your folder" : "Downloaded",
+      warning: saved.shortened ? "Some folder names were shortened to save this file. See the file path for its location." : ""});
   } else {
     // 3) fall back to the browser's own download (lands in the Downloads folder)
     browserDownload(att.url);
@@ -1493,12 +1513,13 @@ async function runRecords(j) {
   for (const f of res.files) {
     const body = f.json ? JSON.stringify(f.json, null, 1) : csvObjects(f.fields, f.rows);
     const size = new Blob([body]).size; total += size;
-    if (j.saveMode === "folder") await writeFile(parts, f.name, body);
-    files.push({name: f.name, size, rows: f.json ? null : f.rows.length, path: [...parts, f.name].join("/"), body});
+    const saved = j.saveMode === "folder" ? await writeFile(parts, f.name, body) : {parts, shortened: false};
+    if (saved.shortened && !warn.includes("Some folder names were shortened to save the records")) warn.push("Some folder names were shortened to save the records");
+    files.push({name: f.name, size, rows: f.json ? null : f.rows.length, path: [...saved.parts, f.name].join("/"), body});
   }
   // Keep the collected records so the ZIP can still be built after a reload.
   if (hasStore) await store.set(`files:${j.id}`, files.map(f => f.body)).catch(() => {});
-  setJob(j, {files, size: total, summary: res.summary, warning: warn.join("; "), path: parts.join("/")});
+  setJob(j, {files, size: total, summary: res.summary, warning: warn.join("; "), path: j.saveMode === "folder" ? files.map(f => f.path).join("; ") : parts.join("/")});
 }
 
 // ---------------------------------------------------------------- manifest
