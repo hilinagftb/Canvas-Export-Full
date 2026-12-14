@@ -193,6 +193,7 @@
   .dashboard-stats { display: flex; gap: 22px; flex-wrap: wrap; }
   .dashboard-stats span { color: var(--muted); font-size: 12px; }
   .dashboard-stats b { display: block; font-size: 20px; color: var(--ink); }
+  .dashboard-stats b.failed-count { color: var(--bad); }
   .summary-card { margin: 12px 0; padding: 12px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); font-size: 12px; overflow-wrap: anywhere; }
   .summary-card b { display: block; color: var(--ink); }
   .summary-card p { margin: 4px 0; color: var(--muted); }
@@ -1635,7 +1636,7 @@ function renderJobs() {
   const etaMs = runningNow && times.length ? times.reduce((a, b) => a + b, 0) / times.length * active / PARALLEL : 0;
   $("#dashboard").innerHTML = `<div class="dashboard-top"><div><h2>${esc(title)}</h2><p>${esc(message)}</p></div><strong>${pct}%</strong></div>` +
     `<div class="bar" role="progressbar" aria-label="Exports processed" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` +
-    `<div class="dashboard-stats"><span><b>${n(finished)} / ${n(jobs.length)}</b>Processed</span><span><b>${n(done)}</b>Completed</span><span><b>${n(failed)}</b>Failed</span><span><b>${n(warningCount)}</b>With warnings</span><span><b>${n(active + cnt("paused"))}</b>Remaining</span>` +
+    `<div class="dashboard-stats"><span><b>${n(finished)} / ${n(jobs.length)}</b>Processed</span><span><b>${n(done)}</b>Completed</span><span><b class="failed-count">${n(failed)}</b>Failed</span><span><b>${n(warningCount)}</b>With warnings</span><span><b>${n(active + cnt("paused"))}</b>Remaining</span>` +
     (etaMs ? `<span><b>~${esc(fmtDur(etaMs))}</b>Estimated time left</span>` : "") + `</div>` +
     (destinations.length ? `<p>${esc(destinations.join(" · "))}</p>` : "") +
     (!active && jobs.some(j => j.saveMode === "download" && j.files.some(f => f.body)) ? `<p>Use Download records (.zip) to save your collected records.</p>` : "") +
